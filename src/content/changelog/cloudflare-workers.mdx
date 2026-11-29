@@ -1,0 +1,17 @@
+---
+title: Deploy TanStack Start to Cloudflare Workers
+description: A Workers build keeps pages, server functions and the API together, with Hyperdrive connecting the existing Postgres database.
+date: 2026-11-07
+---
+
+The TanStack Start app now includes a Cloudflare Workers build. Pages, server
+functions and the Hono API ship together with public assets. Supabase continues
+to provide Auth, Postgres and private Storage; a Hyperdrive binding connects the
+Worker to your existing database.
+
+The deployment build prepares static WebAssembly modules for social images and
+keeps private settings out of the browser bundle. The Node deployment path keeps
+its existing database pool.
+
+Follow [Deploy to Cloudflare](https://coremvp.com/en/docs/deployment/cloudflare)
+for provider setup, build/runtime settings and hosted verification.

@@ -1,0 +1,12 @@
+---
+title: "Stripe catalogs for each environment"
+description: "Configure your own Product and Price IDs for test and live billing."
+date: 2026-10-10T08:19:53Z
+pullRequest: https://github.com/coremvp/nextjs/pull/47
+---
+
+Pricing cards and Checkout now use the same environment-configured Stripe Product and Price IDs. Test mode is the default; missing test prices keep Checkout unavailable while the rest of the app can start. A guide for coding agents is available at `/docs/llm.txt`.
+
+**Upgrade:** configure live mode and every retained plan's catalog IDs before upgrading a live deployment. Public pricing configuration requires a rebuild.
+
+[Billing configuration](/docs/features/payments).

@@ -1,0 +1,22 @@
+---
+title: Auth and billing, wired together
+description: Supabase Auth, Stripe Checkout, signed webhooks, persisted access state, and protected content now work as one application flow.
+date: 2026-08-11
+pullRequest: https://github.com/coremvp/nextjs/pull/8
+relatedPullRequests: ["https://github.com/coremvp/nextjs/pull/5"]
+openFollowUpIssues: ["https://github.com/coremvp/nextjs/issues/11","https://github.com/coremvp/nextjs/issues/14"]
+---
+
+Auth and billing are useful when they agree on one durable answer to a simple question: should this user have access?
+
+The template connects Supabase Auth with lifetime and subscription Stripe Checkout, signed Stripe webhooks, persisted billing and access state, and protected content. The local proof path exercises the same customer-facing flow instead of treating a successful Checkout redirect as access truth.
+
+```mermaid
+flowchart LR
+  A["Auth / Checkout"] --> B["Stripe"]
+  B --> C["Signed webhook"]
+  C --> D["Persisted access state"]
+  D --> E["Dashboard + protected access"]
+```
+
+The core flow is wired together. Hosted checks have since proved auth, lifetime billing, and subscription billing against the deployed demo. Guest lifetime onboarding concurrency and recovery resilience, plus a selectable billing-schema footprint, remain separate follow-up work rather than something this release claims is already complete.

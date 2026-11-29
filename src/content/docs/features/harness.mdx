@@ -1,0 +1,127 @@
+---
+title: Development
+description: Use prepackaged Development skills and workflows in your own AI tool to plan, build, review and verify a feature, bug fix or interface improvement.
+---
+
+import { Cards, Card } from 'fumadocs-ui/components/card';
+
+Describe what you want to build. The included Development instructions guide
+your AI coding tool through planning, building, review and verification. You
+supply the tool, account and model access; CoreMVP does not provide a managed team.
+
+```text
+Use $development to add an editable description to Projects. Owners and
+admins can change it; members can read it. Keep the work local, preserve the
+dashboard's accepted style, and verify the saved value and permission checks.
+```
+
+Open your local clone in Codex or Claude Code and give it your outcome.
+The example uses Codex `$development`; use `/development` in Claude Code. Lead
+plans in your main conversation, Review challenges the plan, Code implements and
+runs the checks, and Review inspects the source and evidence. Lead resolves
+findings and delivers the result. You do not need to select skills or manage agents.
+
+## Describe the result
+
+The initial workflows cover a feature, a reproducible bug and an interface
+improvement. These are example requests, not recorded execution transcripts:
+
+| Request | Example |
+| --- | --- |
+| Feature | Add a Project description with the same edit permissions as its name. |
+| Bug fix | Search appears to miss a saved Project. Reproduce the failure, fix its owner and verify the result. |
+| Interface improvement | Make Projects easier to scan. Show inspected references and a rendered proposal before changing the app. |
+
+Include a known constraint, affected user or failure when it matters. Lead checks
+source and accepted decisions before asking material questions. Every question
+comes with its executive recommendation, why and the practical tradeoff, followed
+by one clear decision for you. It records scope, acceptance/rejection cases,
+dependencies and verification before implementation.
+
+`AGENTS.md` routes complete requests to `.agents/skills/development/SKILL.md`.
+Four core skills divide the work:
+
+| Skill | Responsibility |
+| --- | --- |
+| `development` | Single entry and delivery procedure. |
+| `lead-agent` | Main conversation: planning, coordination, decisions and finding disposition. |
+| `code-agent` | Bounded implementation, integration, fixes and all test/check execution. |
+| `review-agent` | Read-only plan challenge, source/evidence inspection and finding closure. |
+
+The phase procedures are `.agents/workflows/proposal.md`, `challenge.md`,
+`implementation.md` and `ai-code-review.md`. `$development` coordinates them for
+complete delivery. You can request one phase only; a proposal, challenge or
+review does not automatically start implementation. Lead keeps decisions and
+phase outputs in one ignored task record.
+
+The eight separate domain skills are `frontend`, `backend`, `data`, `auth`,
+`billing`, `product`, `local-development` and `writing`. Lead loads the guidance
+needed for your change. [Marketing](/docs/features/marketing) uses the same
+Lead/Code/Review actors for content, with Writing, Taste and SEO expertise.
+Ordinary marketing does not run the four engineering phases; technical changes
+still use Development.
+
+## Judge an unsettled visual direction
+
+For a new or unsettled interface direction, expect actual screenshots of inspected
+references, the current application where relevant, and a rendered proposed
+desktop/mobile mockup. The lead explains the information, hierarchy and interaction
+it recommends and labels illustrative data or unwired controls.
+
+You judge that direction before application implementation. Once you accept it,
+the lead continues bounded work and small fixes under your existing instruction
+to implement, without another request to continue. A rejected direction returns to the information and
+composition; an existing approved interface needs only the discussion relevant
+to the change.
+
+`.agents/skills/frontend/SKILL.md` owns this process. Its
+`references/ui-references.md` directory groups shadcn and other sources by useful
+design problems. A reference must fit your product; the directory is a starting
+point for inspection, not a prescribed dashboard layout. Taste contributes
+consequential visual judgment and pertinent project feedback while Frontend
+retains ownership of the interface process.
+
+## Check the finished change
+
+The lead finishes with the working behavior, review findings and their resolution,
+the checks that ran, and any unverified boundary. It keeps a short local progress
+record so an interruption can resume from the accepted decisions and next action.
+Local work, commits, publishing and deployment are reported separately.
+
+Verification follows the changed behavior. For the included persisted Projects
+application, the local command is:
+
+```bash
+./coremvp e2e projects
+```
+
+Start the app through [Getting Started](/docs/getting-started) before running it.
+The suite uses disposable local accounts, real Supabase Auth, app routes and
+Postgres. Organization memberships include test fixtures; this suite does not
+complete a Stripe checkout. Your new feature needs checks for its own acceptance
+and rejection cases, rather than assuming this existing suite covers it.
+
+## Included guidance
+
+Ten reusable skills and four engineering procedures are included in this
+checkout alongside five application skills: backend, data, auth, billing and
+local development. `AGENTS.md` supplies this template's architecture,
+permissions, component choices and SEO file map; generic skills do not replace it.
+
+When updating, preserve your instructions, customized files and learned Taste
+judgment.
+
+## Client setup
+
+Codex and Claude Code each discover these skills in their own way. Follow
+[Coding agents](https://coremvp.com/en/docs/coding-agents) for setup, approvals
+and what to do if your tool does not pick up the skills. Publishing,
+deployment, provider charges and production changes still need your approval.
+
+## What's next
+
+<Cards>
+  <Card title="Getting Started" href="/docs/getting-started" description="Reach a working local application." />
+  <Card title="Marketing" href="/docs/features/marketing" description="Choose useful communication and create reviewed local drafts." />
+  <Card title="Payments" href="/docs/features/payments" description="Configure and verify Stripe-backed billing." />
+</Cards>

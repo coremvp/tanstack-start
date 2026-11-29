@@ -1,0 +1,11 @@
+/* Preview container styling */
+.gated-preview {
+  position: relative;
+  padding: 1rem 0;
+}
+
+.gated-preview > *:first-child {
+  display: block;
+  opacity: 1;
+  filter: none;
+}

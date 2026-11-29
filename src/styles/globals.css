@@ -1,0 +1,336 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "fumadocs-ui/css/shadcn.css";
+@import "fumadocs-ui/css/preset.css";
+
+@custom-variant dark (&:is(.dark *));
+
+html {
+  scrollbar-gutter: stable;
+}
+
+/* Reveal public content immediately when animation or JavaScript is unavailable. */
+@media (prefers-reduced-motion: reduce), (scripting: none) {
+  [data-slot="blur-fade"] {
+    opacity: 1 !important;
+    filter: none !important;
+    transform: none !important;
+  }
+}
+
+html:has(body[data-scroll-locked]) {
+  scrollbar-gutter: auto;
+}
+
+body {
+  overscroll-behavior-y: none;
+  background-color: var(--color-fd-background);
+}
+
+:root {
+  --brand-accent: hsl(20, 100%, 50%);
+  --radius: 0.625rem;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.141 0.005 285.823);
+  /* Dashboard surfaces step up in lightness: sidebar, then main area, then cards. */
+  --canvas: oklch(0.982 0.001 286.375);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.141 0.005 285.823);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.141 0.005 285.823);
+  --primary: oklch(0.65 0.2 45);
+  --primary-foreground: oklch(0.982 0.018 155.826);
+  --positive: oklch(0.46 0.15 150);
+  --warning: oklch(0.46 0.1 70);
+  --secondary: oklch(0.967 0.001 286.375);
+  --secondary-foreground: oklch(0.21 0.006 285.885);
+  --muted: oklch(0.967 0.001 286.375);
+  --muted-foreground: oklch(0.552 0.016 285.938);
+  --accent: oklch(0.967 0.001 286.375);
+  --accent-foreground: oklch(0.21 0.006 285.885);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.92 0.004 286.32);
+  --input: oklch(0.92 0.004 286.32);
+  --ring: var(--primary);
+  --chart-1: oklch(0.646 0.222 41.116);
+  --chart-2: oklch(0.6 0.118 184.704);
+  --chart-3: oklch(0.398 0.07 227.392);
+  --chart-4: oklch(0.828 0.189 84.429);
+  --chart-5: oklch(0.769 0.188 70.08);
+  --sidebar: oklch(0.967 0.001 286.375);
+  --sidebar-foreground: oklch(0.141 0.005 285.823);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: oklch(0.982 0.018 155.826);
+  --sidebar-accent: oklch(0.92 0.004 286.32);
+  --sidebar-accent-foreground: oklch(0.21 0.006 285.885);
+  --sidebar-border: oklch(0.92 0.004 286.32);
+  --sidebar-ring: var(--primary);
+}
+
+.dark {
+  --brand-accent: hsl(25, 100%, 65%);
+  --background: oklch(0.141 0.005 285.823);
+  --foreground: oklch(0.985 0 0);
+  --canvas: oklch(0.141 0.005 285.823);
+  --card: oklch(0.21 0.006 285.885);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.21 0.006 285.885);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.65 0.2 45);
+  --primary-foreground: oklch(0.982 0.018 155.826);
+  --positive: oklch(0.76 0.16 150);
+  --warning: oklch(0.8 0.12 70);
+  --secondary: oklch(0.274 0.006 286.033);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.274 0.006 286.033);
+  --muted-foreground: oklch(0.705 0.015 286.067);
+  --accent: oklch(0.274 0.006 286.033);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: var(--primary);
+  --chart-1: oklch(0.488 0.243 264.376);
+  --chart-2: oklch(0.696 0.17 162.48);
+  --chart-3: oklch(0.769 0.188 70.08);
+  --chart-4: oklch(0.627 0.265 303.9);
+  --chart-5: oklch(0.645 0.246 16.439);
+  --sidebar: oklch(0.21 0.006 285.885);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: oklch(0.274 0.006 286.033);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: var(--primary);
+}
+
+@theme inline {
+  /* Geist fonts - bundled through Fontsource in fonts.css */
+  --default-font-family: var(--font-sans);
+  --default-mono-font-family: var(--font-mono);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-canvas: var(--canvas);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-positive: var(--positive);
+  --color-warning: var(--warning);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}
+
+/* Mermaid diagram styles */
+.mermaid > svg {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  max-height: 28rem;
+  height: auto;
+}
+
+.mermaid .edgePath .path,
+.mermaid .edgePath path,
+.mermaid .edge,
+.mermaid [class*="edge"] path,
+.mermaid marker path,
+.mermaid marker polygon,
+.mermaid .arrowheadPath {
+  stroke: var(--brand-accent) !important;
+}
+
+.mermaid marker path,
+.mermaid marker polygon,
+.mermaid .arrowheadPath {
+  fill: var(--brand-accent) !important;
+}
+
+.mermaid-diagram svg {
+  background-color: var(--card);
+  border-radius: var(--radius-xl);
+  box-shadow: 0 2px 5px rgba(15, 23, 42, 0.45);
+  padding: 1.5rem;
+  transition:
+    background-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.dark .mermaid-diagram svg {
+  box-shadow: 0 5px 20px rgba(2, 6, 23, 0.7);
+}
+
+.mermaid-diagram .node rect,
+.mermaid-diagram .node polygon {
+  fill: color-mix(in srgb, var(--primary) 18%, var(--card));
+  stroke: var(--border);
+  stroke-width: 1.5px;
+  rx: 16px;
+  ry: 16px;
+}
+
+.mermaid-diagram .node text,
+.mermaid-diagram .edgeLabel text,
+.mermaid-diagram .cluster text {
+  font-weight: 500;
+}
+
+.mermaid-diagram {
+  color: var(--foreground);
+}
+
+.mermaid-diagram .edgePath path,
+.mermaid-diagram .edgePath .path,
+.mermaid-diagram .edgePaths path,
+.mermaid-diagram .flowchart-link,
+.mermaid-diagram .flowchart-link path {
+  stroke: currentColor !important;
+  stroke-width: 2px !important;
+}
+
+.mermaid-diagram marker path {
+  fill: currentColor !important;
+  stroke: currentColor !important;
+}
+
+.mermaid-diagram .edgeLabel rect {
+  fill: color-mix(in srgb, var(--accent) 35%, var(--card));
+  stroke: transparent;
+}
+
+.mermaid-diagram .cluster rect {
+  fill: color-mix(in srgb, var(--primary) 10%, var(--card));
+  stroke: var(--border);
+  stroke-width: 1.25px;
+  rx: 20px;
+  ry: 20px;
+}
+
+/* Code block fixes for tree/box-drawing characters */
+pre code {
+  font-family: var(--font-mono), "Geist Mono", ui-monospace, monospace;
+  line-height: 1.5;
+}
+
+/* Ensure proper alignment of box-drawing characters in code blocks */
+pre code span {
+  display: inline;
+}
+
+/* Animation keyframes */
+@keyframes circuit_1 {
+  0% {
+    transform: translateY(-20px);
+  }
+  100% {
+    transform: translateY(100px);
+  }
+}
+
+@keyframes circuit_1_x_energy {
+  0%,
+  46% {
+    opacity: 0;
+    transform: translateX(-20px);
+  }
+  47%,
+  70% {
+    opacity: 100%;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(212px);
+  }
+}
+
+/* Ensure the prose matches the global font family */
+.fd-prose,
+.prose,
+DocsBody {
+  font-family: var(--font-sans) !important;
+}
+
+/* Force links inside standard documentation body text to be neutral and underlined */
+.prose p a,
+.prose li a,
+.prose td a,
+.fd-prose p a,
+.fd-prose li a,
+.fd-prose td a,
+[class*="prose"] p a,
+[class*="prose"] li a,
+[class*="prose"] td a,
+DocsBody p a,
+DocsBody li a,
+DocsBody td a {
+  color: var(--color-fd-foreground, var(--foreground)) !important;
+  text-decoration: underline !important;
+  text-decoration-color: currentColor !important;
+  text-underline-offset: 3px;
+  font-family: inherit !important;
+  font-size: inherit !important;
+  font-weight: inherit !important;
+  font-style: inherit !important;
+}
+
+.prose p a:hover,
+.prose li a:hover,
+.prose td a:hover,
+.fd-prose p a:hover,
+.fd-prose li a:hover,
+.fd-prose td a:hover,
+[class*="prose"] p a:hover,
+[class*="prose"] li a:hover,
+[class*="prose"] td a:hover {
+  opacity: 0.8 !important;
+}
+
+/* Style all inline code elements in the docs with the brand accent color and inherit parent typography */
+code:not(pre code) {
+  color: var(--brand-accent) !important;
+  font-family: inherit !important;
+  font-size: inherit !important;
+  font-weight: inherit !important;
+  font-style: inherit !important;
+  background-color: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+}

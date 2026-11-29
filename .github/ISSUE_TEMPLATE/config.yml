@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/coremvp/tanstack-start/blob/main/SECURITY.md
+    about: Please report security problems privately, not in a public issue. See how in SECURITY.md.
+  - name: Read the Docs
+    url: https://coremvp.com/en/docs
+    about: Setup, deployment, billing and troubleshooting guides.

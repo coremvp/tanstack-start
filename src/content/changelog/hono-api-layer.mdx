@@ -1,0 +1,20 @@
+---
+title: Hono powers your API layer
+description: One embedded Hono boundary now owns /api/* inside the same Next.js application.
+date: 2026-08-23
+pullRequest: https://github.com/coremvp/nextjs/pull/15
+---
+
+Your backend has one clear place to grow.
+
+Inside the same Next.js application, embedded Hono owns the canonical `/api/*` surface. Routes handle HTTP input, services own business behavior, and repositories or providers own persistence and external systems. Browser-facing API URLs stay the same.
+
+```mermaid
+flowchart LR
+  A["Browser"] --> B["Next.js"]
+  B --> C["Hono /api/*"]
+  C --> D["Service"]
+  D --> E["Repository / Provider"]
+```
+
+This is the structure you extend when you add product APIs, Stripe behavior, database logic, or integrations without splitting the app into a second deployment.

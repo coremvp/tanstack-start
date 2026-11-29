@@ -1,0 +1,127 @@
+{
+  "shell": {
+    "eyebrow": "Internationalization example",
+    "title": "One bilingual feature island",
+    "description": "Explore the same product patterns in English and French without changing the template's normal routes.",
+    "boundary": "This isolated example does not translate the real application, documentation, billing, or customer data.",
+    "languageLabel": "Choose showcase language",
+    "navigationLabel": "Internationalization examples",
+    "navigation": {
+      "overview": "Overview",
+      "landing": "Landing",
+      "pricing": "Pricing",
+      "dashboard": "Dashboard",
+      "documentation": "Documentation example"
+    }
+  },
+  "overview": {
+    "eyebrow": "Opt in when you need it",
+    "title": "See internationalization before adopting it",
+    "description": "This feature island demonstrates translated interface copy, locale-aware formatting, and language-owned documentation while the rest of the starter stays English-only.",
+    "activeLocaleLabel": "Active locale",
+    "activeLocaleValue": "English (United States)",
+    "examplesTitle": "Four practical examples",
+    "examplesDescription": "Each example is purpose-built and reads from this folder. It does not wrap or duplicate a production page.",
+    "cards": {
+      "landing": {
+        "title": "Landing",
+        "description": "Marketing headings, actions, trust copy, and features."
+      },
+      "pricing": {
+        "title": "Pricing",
+        "description": "Translated plans with fixed values formatted for the locale."
+      },
+      "dashboard": {
+        "title": "Dashboard",
+        "description": "Dense application copy, dates, numbers, and statuses."
+      },
+      "documentation": {
+        "title": "Documentation example",
+        "description": "Real English and French MDX sources under content folders."
+      }
+    }
+  },
+  "landing": {
+    "eyebrow": "Ship the product, not the plumbing",
+    "title": "A calmer way to launch your next SaaS",
+    "description": "Start from a production-minded foundation for authentication, billing, application data, and documentation. Keep the architecture understandable as your product grows.",
+    "primaryAction": "Start building",
+    "secondaryAction": "Explore the stack",
+    "trust": "A focused starter for founders and small product teams",
+    "featuresTitle": "Everything important has a clear owner",
+    "features": [
+      {
+        "title": "One web runtime",
+        "description": "TanStack Start serves the product and a same-origin Hono API."
+      },
+      {
+        "title": "Provider-ready",
+        "description": "Supabase and Stripe paths stay explicit and replaceable."
+      },
+      {
+        "title": "Proof you can run",
+        "description": "Focused local checks cover the customer paths that matter."
+      }
+    ]
+  },
+  "pricing": {
+    "eyebrow": "Pricing example",
+    "title": "Plans that scale with the work",
+    "description": "The amount and currency below are fixed example data. Only their presentation changes with the selected locale.",
+    "billingPeriod": "per month",
+    "popular": "Most popular",
+    "selectPlan": "Choose {plan}",
+    "formatLabel": "Locale-formatted annual revenue example",
+    "plans": [
+      {
+        "name": "Starter",
+        "description": "For validating a focused product idea.",
+        "price": 29,
+        "features": ["One production app", "Core auth flows", "Community updates"]
+      },
+      {
+        "name": "Growth",
+        "description": "For teams shipping and learning every week.",
+        "price": 79,
+        "features": ["Everything in Starter", "Billing patterns", "Priority updates"]
+      },
+      {
+        "name": "Scale",
+        "description": "For established products with deeper workflows.",
+        "price": 149,
+        "features": ["Everything in Growth", "Advanced examples", "Architecture support"]
+      }
+    ]
+  },
+  "dashboard": {
+    "eyebrow": "Dashboard example",
+    "title": "Workspace overview",
+    "description": "A translated operating surface using fixed, presentation-only example data.",
+    "periodLabel": "Reporting period",
+    "periodValue": "Last 30 days",
+    "metrics": {
+      "revenue": "Revenue",
+      "customers": "Active customers",
+      "conversion": "Conversion rate"
+    },
+    "activityTitle": "Recent activity",
+    "activityDescription": "Example events shown in the active locale.",
+    "table": {
+      "event": "Event",
+      "status": "Status",
+      "date": "Date",
+      "value": "Value"
+    },
+    "events": [
+      { "event": "Growth plan activated", "status": "Completed", "value": 79 },
+      { "event": "Workspace invited three members", "status": "Pending", "value": 3 },
+      { "event": "Monthly report generated", "status": "Completed", "value": 12840 }
+    ]
+  },
+  "documentation": {
+    "eyebrow": "Documentation example",
+    "title": "Locale-owned MDX content",
+    "description": "The article below is imported directly from the English content folder. It is separate from the template's real Docs collection.",
+    "sourceLabel": "Source: examples/i18n/content/en/documentation.mdx"
+  }
+}

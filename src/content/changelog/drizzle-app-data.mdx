@@ -1,0 +1,19 @@
+---
+title: Drizzle for the data your app owns
+description: Supabase keeps authentication while application data moves through Drizzle and Postgres.
+date: 2026-05-23
+pullRequest: https://github.com/coremvp/nextjs/pull/3
+---
+
+Authentication and application data do not need to share the same access layer.
+
+Supabase continues to own authentication and session identity. The data your product owns now goes through Drizzle over Postgres, giving you a clear place to define models, repositories, queries, and migrations as your application grows.
+
+```mermaid
+flowchart LR
+  A["Supabase Auth"] --> B["Identity"]
+  C["Your app"] --> D["Drizzle"]
+  D --> E["Postgres app data"]
+```
+
+That separation keeps the template easy to extend: use Supabase for identity, then treat your own application data as an explicit database layer instead of routing every product query through the Auth client.

@@ -1,0 +1,30 @@
+## Ajouter une langue sans réorganiser l’application
+
+Cet exemple conserve le contenu traduit auprès de la fonctionnalité qui en est responsable. L’application habituelle reste uniquement en anglais tant que vous ne réutilisez pas volontairement ce modèle dans une page choisie.
+
+### Conserver une seule source de contenu
+
+Classez chaque langue dans un dossier explicite :
+
+```text
+examples/i18n/content/
+├── en/documentation.mdx
+└── fr/documentation.mdx
+```
+
+L’exemple de documentation importe directement ces fichiers. Ils ne sont pas enregistrés dans la véritable collection Fumadocs ; l’activation de la démonstration n’ajoute donc aucune route de documentation localisée au produit.
+
+### Adopter le modèle page par page
+
+1. Ajoutez les mêmes clés de message dans les deux catalogues.
+2. Transmettez le catalogue sélectionné au composant responsable de la page.
+3. Mettez les dates et les nombres en forme selon la langue choisie.
+4. Ajoutez une vérification ciblée du texte traduit et des valeurs métier inchangées.
+
+Commencez par une seule surface destinée aux clients. Élargissez ensuite uniquement lorsqu’une autre partie du produit doit être traduite.
+
+### Préserver la vérité métier
+
+Une langue peut modifier la présentation d’une date, d’un nombre ou d’un montant fixe en dollars américains. Elle ne doit jamais modifier la valeur enregistrée, le tarif Stripe sélectionné, la fiscalité, l’authentification ou les droits d’accès.
+
+Cette limite permet de réutiliser l’exemple sans prétendre que toute l’application est déjà internationalisée.

@@ -1,0 +1,1756 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+cd "$SCRIPT_DIR"
+
+WEB_PORT="${COREMVP_WEB_PORT:-3000}"
+WEB_URL="http://localhost:$WEB_PORT"
+SUPABASE_DIR="$SCRIPT_DIR/supabase"
+ENV_FILE="$SCRIPT_DIR/.env.local"
+DEPLOY_ENV_FILE="$SCRIPT_DIR/.env"
+ENV_EXAMPLE_FILE="$SCRIPT_DIR/.env.example"
+DEPLOY_SCRIPT_DIR="$SCRIPT_DIR/scripts/deploy"
+RUNTIME_DIR="$SCRIPT_DIR/tmp/runtime"
+TEST_DIR="$SCRIPT_DIR/tmp/tests"
+
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+GREEN_BOLD='\033[1;32m'
+BLUE='\033[0;34m'
+YELLOW='\033[1;33m'
+ORANGE='\033[38;2;249;115;22m'
+CYAN='\033[0;36m'
+NC='\033[0m'
+SPINNER_FRAMES=("⠋" "⠙" "⠹" "⠸" "⠼" "⠴" "⠦" "⠧" "⠇" "⠏")
+PIXEL_LOADER_FRAMES=("▖" "▘" "▝" "▗")
+QUAD_LOADER_FRAMES=("◰" "◳" "◲" "◱")
+ARC_LOADER_FRAMES=("◴" "◷" "◶" "◵")
+DIM_WHITE='\033[2;37m'
+SOFT_WHITE='\033[0;37m'
+BRIGHT_WHITE='\033[1;97m'
+
+log_info() { printf "  %b%s%b\n" "$BLUE" "$1" "$NC"; }
+log_step() { printf "%b%s%b\n" "$ORANGE" "$1" "$NC"; }
+log_loading() { printf "  %b%s%b %b%s%b\n" "$CYAN" "${SPINNER_FRAMES[0]}" "$NC" "$SOFT_WHITE" "$1" "$NC"; }
+log_ok() { printf "  %b%s%b\n" "$GREEN" "$1" "$NC"; }
+log_warn() { printf "  %b%s%b\n" "$YELLOW" "$1" "$NC"; }
+log_error() { printf "  %b%s%b\n" "$RED" "$1" "$NC" >&2; }
+
+show_help() {
+    cat <<'EOF'
+CoreMVP TanStack Start CLI
+
+Usage:
+  ./coremvp <command>
+
+Commands:
+  build                     Build the template
+  seed lifetime             Seed lifetime products and prices
+  seed subscription         Seed subscription products and prices
+  seed status               Show catalog row counts
+  feature enable i18n       Enable the optional i18n showcase
+  feature status i18n       Show the i18n showcase activation state
+  env sync                  Sync local Supabase values into .env.local
+  env list                  Show redacted env and generated artifact status
+  loader:demo [seconds]     Preview native terminal loader styles
+  e2e auth                  Run local shared auth Playwright tests
+  e2e organizations         Run local organizations and tenant isolation proof
+  e2e projects              Run local Projects and ownership proof
+  e2e i18n                  Run the enabled i18n showcase proof
+  e2e billing:lifetime      Run local lifetime billing Playwright test
+  e2e billing:subscription  Run local subscription billing Playwright test
+  prod e2e auth [--headed]  Run production auth proof
+  prod e2e billing:lifetime [--headed] Run production lifetime billing proof
+  prod e2e billing:subscription [--headed] Run production subscription billing proof
+  prod e2e smoke <url>      Check production app liveness
+  help                      Show this help message
+
+Notes:
+  - This template ships its own mini ./coremvp helper, like the other CoreMVP templates.
+  - Use `bunx supabase start`, then `bun run dev`, for local app runtime.
+  - Use this local ./coremvp script from the template root for template-owned env, seed, and proof workflows.
+  - `bunx supabase db reset` creates schema only; Stripe seed commands are catalog repair/demo helpers.
+  - Billing and production E2E coverage uses the template-local e2e harness.
+  - Local shortcuts: ./coremvp e2e auth, ./coremvp e2e organizations,
+    ./coremvp e2e projects, ./coremvp e2e billing:lifetime,
+    and ./coremvp e2e billing:subscription.
+  - Local billing E2E uses PAYMENT_PROVIDER (Stripe by default, or polar).
+    Complete the selected provider setup in src/content/docs/features/payments.mdx
+    or src/content/docs/features/polar.mdx and keep that provider's listener running.
+    Save its signing secret privately in .env.local, then restart bun run dev.
+  - Hosted billing E2E remains Stripe-specific; follow the Polar guide for its manual hosted sandbox check.
+EOF
+}
+
+show_env_help() {
+    cat <<'EOF'
+CoreMVP Env CLI
+
+Usage:
+  ./coremvp env sync
+  ./coremvp env list
+
+Notes:
+  - `sync` requires local Supabase to already be running.
+  - Prints only key presence and artifact status.
+  - Never prints env values or secrets.
+EOF
+}
+
+ensure_runtime_dirs() {
+    mkdir -p "$RUNTIME_DIR" "$TEST_DIR"
+}
+
+check_command() {
+    if ! command -v "$1" >/dev/null 2>&1; then
+        log_error "$1 is not installed"
+        return 1
+    fi
+}
+
+spinner_enabled() {
+    [ -t 1 ] && [ "${TERM:-}" != "dumb" ]
+}
+
+spinner_frame() {
+    local frame_index="$1"
+    local label="$2"
+    printf "\r\033[K%s" "$(render_loading_text "$frame_index" "$label")"
+}
+
+spinner_finish() {
+    local color="$1"
+    local message="$2"
+    printf "\r\033[K%s\n" "$(render_status_text "$color" "$message")"
+}
+
+render_status_text() {
+    local color="$1"
+    local message="$2"
+    printf '  %b%s%b' "$color" "$message" "$NC"
+}
+
+render_loading_text() {
+    local phase_index="$1"
+    local label="$2"
+    local spinner_index=$((phase_index % ${#SPINNER_FRAMES[@]}))
+    printf '  %b%s%b %b%s%b' "$CYAN" "${SPINNER_FRAMES[$spinner_index]}" "$NC" "$SOFT_WHITE" "$label" "$NC"
+}
+
+render_pixel_loader_indicator() {
+    local frame_index="$1"
+    local color
+
+    case $((frame_index % 4)) in
+        0) color="$BRIGHT_WHITE" ;;
+        1|3) color="$SOFT_WHITE" ;;
+        *) color="$ORANGE" ;;
+    esac
+
+    printf '%b%s%b' "$color" "${PIXEL_LOADER_FRAMES[$((frame_index % ${#PIXEL_LOADER_FRAMES[@]}))]}" "$NC"
+}
+
+render_quad_loader_indicator() {
+    local frame_index="$1"
+    local color
+
+    case $((frame_index % 4)) in
+        0) color="$ORANGE" ;;
+        1|3) color="$SOFT_WHITE" ;;
+        *) color="$BRIGHT_WHITE" ;;
+    esac
+
+    printf '%b%s%b' "$color" "${QUAD_LOADER_FRAMES[$((frame_index % ${#QUAD_LOADER_FRAMES[@]}))]}" "$NC"
+}
+
+render_arc_loader_indicator() {
+    local frame_index="$1"
+    local color
+
+    case $((frame_index % 4)) in
+        0|2) color="$SOFT_WHITE" ;;
+        1) color="$BRIGHT_WHITE" ;;
+        *) color="$ORANGE" ;;
+    esac
+
+    printf '%b%s%b' "$color" "${ARC_LOADER_FRAMES[$((frame_index % ${#ARC_LOADER_FRAMES[@]}))]}" "$NC"
+}
+
+render_pulse_loader_indicator() {
+    local frame_index="$1"
+    local color
+
+    case $((frame_index % 4)) in
+        0) color="$DIM_WHITE" ;;
+        1|3) color="$SOFT_WHITE" ;;
+        *) color="$BRIGHT_WHITE" ;;
+    esac
+
+    printf '%b■%b' "$color" "$NC"
+}
+
+render_loader_indicator() {
+    local style="$1"
+    local frame_index="$2"
+
+    case "$style" in
+        pixel)
+            render_pixel_loader_indicator "$frame_index"
+            ;;
+        quad)
+            render_quad_loader_indicator "$frame_index"
+            ;;
+        arc)
+            render_arc_loader_indicator "$frame_index"
+            ;;
+        pulse)
+            render_pulse_loader_indicator "$frame_index"
+            ;;
+    esac
+}
+
+render_loader_demo_line() {
+    local style="$1"
+    local label="$2"
+    local frame_index="$3"
+    printf '  %-8s │ %s %b%s%b' "$style" "$(render_loader_indicator "$style" "$frame_index")" "$SOFT_WHITE" "$label" "$NC"
+}
+
+run_with_spinner_no_summary() {
+    local spinner_label="$1"
+    local success_label="$2"
+    local log_file="$3"
+    shift 3
+
+    local animation_tick=0
+    local pid
+    local status
+
+    ensure_runtime_dirs
+    touch "$log_file"
+    "$@" > "$log_file" 2>&1 &
+    pid=$!
+
+    if spinner_enabled; then
+        while kill -0 "$pid" >/dev/null 2>&1; do
+            spinner_frame "$animation_tick" "$spinner_label"
+            animation_tick=$((animation_tick + 1))
+            sleep 0.08
+        done
+        wait "$pid"
+        status=$?
+    else
+        log_loading "$spinner_label"
+        wait "$pid"
+        status=$?
+    fi
+
+    if [ "$status" -ne 0 ]; then
+        if spinner_enabled; then
+            spinner_finish "$RED" "$spinner_label failed"
+        else
+            log_error "$spinner_label failed"
+        fi
+        cat "$log_file"
+        return "$status"
+    fi
+
+    if spinner_enabled; then
+        spinner_finish "$GREEN" "$success_label"
+    else
+        log_ok "$success_label"
+    fi
+
+}
+
+print_kv_line() {
+    local label="$1"
+    local value="$2"
+    printf '  %-8s │ %s\n' "$label" "$value"
+}
+
+colored_state_text() {
+    local color="$1"
+    local value="$2"
+    printf '%b%s%b' "$color" "$value" "$NC"
+}
+
+ensure_package_install() {
+    local dir="$1"
+    local label
+
+    if [ -d "$dir/node_modules" ]; then
+        return 0
+    fi
+
+    case "$dir" in
+        "$SCRIPT_DIR")
+            label="Installing template dependencies..."
+            ;;
+        *)
+            label="Installing $(basename "$dir") dependencies..."
+            ;;
+    esac
+
+    log_info "${label%...}"
+    run_with_spinner_no_summary \
+        "$label" \
+        "Dependencies ready" \
+        "$TEST_DIR/$(basename "$dir")-install.log" \
+        bash -c 'cd "$1" && bun install --frozen-lockfile' bash "$dir"
+}
+
+ensure_env_file() {
+    if [ ! -f "$ENV_FILE" ]; then
+        if [ -f "$ENV_EXAMPLE_FILE" ]; then
+            cp "$ENV_EXAMPLE_FILE" "$ENV_FILE"
+        else
+            touch "$ENV_FILE"
+        fi
+    fi
+}
+
+source_env_file() {
+    local had_xtrace="false"
+
+    case "$-" in
+        *x*)
+            had_xtrace="true"
+            set +x
+            ;;
+    esac
+
+    set -a
+    # shellcheck disable=SC1090
+    source "$ENV_FILE"
+    set +a
+
+    if [ "$had_xtrace" = "true" ]; then
+        set -x
+    fi
+}
+
+upsert_env() {
+    local key="$1"
+    local value="$2"
+    local file="$3"
+    local tmp_file
+    tmp_file="$(mktemp)"
+
+    awk -v key="$key" -v value="$value" '
+        BEGIN { updated = 0 }
+        $0 ~ "^" key "=" {
+            print key "=" value
+            updated = 1
+            next
+        }
+        { print }
+        END {
+            if (!updated) {
+                print key "=" value
+            }
+        }
+    ' "$file" > "$tmp_file"
+
+    if cmp -s "$tmp_file" "$file"; then
+        rm "$tmp_file"
+        return 0
+    fi
+
+    mv "$tmp_file" "$file"
+}
+
+get_env_value() {
+    local key="$1"
+    local file="${2:-$ENV_FILE}"
+
+    if [ ! -f "$file" ]; then
+        return 0
+    fi
+
+    grep -m1 "^${key}=" "$file" 2>/dev/null | cut -d'=' -f2- || true
+}
+
+supabase_status_plain() {
+    bunx supabase status --output pretty 2>/dev/null \
+        | grep -v '^Using workdir' \
+        | grep -v '^WARN:' \
+        | grep -v '^Stopped services:' \
+        | grep -v '^supabase local development setup is running\.$' \
+        | grep -v '^A new version of Supabase CLI is available:' \
+        | grep -v '^We recommend updating regularly' \
+        | sed 's/[│├┬┼┴┤╭╮╰╯─]/ /g'
+}
+
+require_supabase_running() {
+    local rerun_command="${1:-bun run dev}"
+
+    check_command bunx
+
+    if bunx supabase status >/dev/null 2>&1; then
+        return 0
+    fi
+
+    log_error "Local Supabase is not running"
+    print_kv_line "next" "Run: bunx supabase start"
+    print_kv_line "next" "Then rerun: $rerun_command"
+    return 1
+}
+
+supabase_project_id() {
+    awk -F'"' '/^project_id =/ { print $2; exit }' "$SUPABASE_DIR/config.toml"
+}
+
+supabase_db_container() {
+    local project_id
+
+    project_id="$(supabase_project_id)"
+    if [ -z "$project_id" ]; then
+        return 1
+    fi
+
+    docker ps --filter "name=supabase_db_${project_id}" --format '{{.Names}}' | head -1
+}
+
+run_supabase_sql() {
+    local sql="$1"
+    local container_id
+
+    check_command docker
+    require_supabase_running "bunx supabase start" || return 1
+    container_id="$(supabase_db_container)"
+    if [ -z "$container_id" ]; then
+        log_error "Could not find local Supabase DB container"
+        print_kv_line "next" "Run: bunx supabase start"
+        return 1
+    fi
+
+    docker exec "$container_id" psql -v ON_ERROR_STOP=1 -U postgres -d postgres -Atc "$sql"
+}
+
+run_supabase_seed_file() {
+    local seed_file="$1"
+    local container_id
+
+    check_command docker
+    require_supabase_running "bunx supabase start" || return 1
+
+    if [ ! -f "$seed_file" ]; then
+        log_error "Seed file not found: $seed_file"
+        return 1
+    fi
+
+    container_id="$(supabase_db_container)"
+    if [ -z "$container_id" ]; then
+        log_error "Could not find local Supabase DB container"
+        print_kv_line "next" "Run: bunx supabase start"
+        return 1
+    fi
+
+    docker exec -i "$container_id" psql -v ON_ERROR_STOP=1 -U postgres -d postgres < "$seed_file"
+}
+
+sync_local_env() {
+    local rerun_command="${1:-bun run dev}"
+
+    ensure_runtime_dirs
+    ensure_env_file
+    require_supabase_running "$rerun_command"
+
+    local supabase_output
+    supabase_output="$(supabase_status_plain)"
+
+    local supabase_url
+    local publishable_key
+    local secret_key
+    local db_url
+
+    supabase_url="$(echo "$supabase_output" | grep -E "(Project URL|API URL)" | awk '{print $NF}' | head -1)"
+    publishable_key="$(echo "$supabase_output" | grep -E "Publishable" | awk '{print $NF}' | head -1)"
+    secret_key="$(echo "$supabase_output" | grep -E "Secret" | awk '{print $NF}' | head -1)"
+    db_url="$(echo "$supabase_output" | grep -E "URL.*postgres" | awk '{print $NF}' | head -1)"
+
+    if [ -z "$supabase_url" ] || [ -z "$publishable_key" ] || [ -z "$secret_key" ] || [ -z "$db_url" ]; then
+        log_error "Could not extract local Supabase credentials"
+        return 1
+    fi
+
+    upsert_env "NEXT_PUBLIC_APP_URL" "$WEB_URL" "$ENV_FILE"
+    upsert_env "NEXT_PUBLIC_SUPABASE_URL" "$supabase_url" "$ENV_FILE"
+    upsert_env "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY" "$publishable_key" "$ENV_FILE"
+    upsert_env "SUPABASE_SECRET_KEY" "$secret_key" "$ENV_FILE"
+    upsert_env "DATABASE_URL" "$db_url" "$ENV_FILE"
+
+    local provider key
+    provider="$(strip_wrapping_quotes "$(get_env_value PAYMENT_PROVIDER)")"
+    case "${provider:-stripe}" in
+        stripe)
+            local stripe_key
+            stripe_key="$(strip_wrapping_quotes "$(get_env_value STRIPE_SECRET_KEY)")"
+            if [ "$(strip_wrapping_quotes "$(get_env_value NEXT_PUBLIC_STRIPE_MODE)")" = "live" ] && [ -n "$(strip_wrapping_quotes "$(get_env_value STRIPE_SECRET_KEY_LIVE)")" ]; then
+                stripe_key="$(strip_wrapping_quotes "$(get_env_value STRIPE_SECRET_KEY_LIVE)")"
+            fi
+            if [ "$(env_config_state "$stripe_key")" = "missing" ]; then
+                log_warn "STRIPE_SECRET_KEY (or the live override in live mode) is not ready for new Stripe checkout."
+            fi
+            if [ "$(env_config_state "$(strip_wrapping_quotes "$(get_env_value STRIPE_WEBHOOK_SECRET)")")" = "missing" ]; then
+                log_warn "STRIPE_WEBHOOK_SECRET is not ready for Stripe fulfillment."
+            fi
+            ;;
+        polar)
+            for key in POLAR_ACCESS_TOKEN POLAR_WEBHOOK_SECRET POLAR_ORGANIZATION_ID; do
+                if [ "$(env_config_state "$(strip_wrapping_quotes "$(get_env_value "$key")")")" = "missing" ]; then
+                    log_warn "$key is not ready for new Polar checkout. Configure only the offers you sell."
+                fi
+            done
+            ;;
+        *) log_warn "PAYMENT_PROVIDER must be stripe or polar." ;;
+    esac
+    log_info "New checkout uses ${provider:-stripe}. Keep other installed-provider settings needed by existing billing; missing keys do not prove there is no billing history."
+}
+
+env_config_state() {
+    local value="$1"
+
+    case "$value" in
+        ""|pk_test_replace_me|pk_test_your_key_here|sk_test_replace_me|sk_test_your_key_here|whsec_replace_me|whsec_your_webhook_secret)
+            echo "missing"
+            ;;
+        *)
+            echo "set"
+            ;;
+    esac
+}
+
+formatted_env_config_state() {
+    local value="$1"
+
+    case "$(env_config_state "$value")" in
+        set)
+            colored_state_text "$GREEN" "set"
+            ;;
+        *)
+            colored_state_text "$YELLOW" "missing"
+            ;;
+    esac
+}
+
+print_supabase_status_snapshot() {
+    local supabase_output
+    local api_url
+    local db_url
+    local studio_url
+    local mcp_url
+
+    if ! bunx supabase status >/dev/null 2>&1; then
+        print_kv_line "supabase" "$(colored_state_text "$RED" "not running")"
+        return 0
+    fi
+
+    supabase_output="$(supabase_status_plain)"
+    api_url="$(echo "$supabase_output" | grep -E "(Project URL|API URL)" | awk '{print $NF}' | head -1)"
+    db_url="$(echo "$supabase_output" | grep -E "URL.*postgres" | awk '{print $NF}' | head -1)"
+    studio_url="$(echo "$supabase_output" | grep -E "Studio" | awk '{print $NF}' | head -1)"
+    mcp_url="$(echo "$supabase_output" | grep -E "MCP" | awk '{print $NF}' | head -1)"
+
+    print_kv_line "supabase" "$(colored_state_text "$GREEN" "running")"
+    [ -n "$api_url" ] && print_kv_line "supabase" "API: $api_url"
+    [ -n "$db_url" ] && print_kv_line "supabase" "DB:  $db_url"
+    [ -n "$studio_url" ] && print_kv_line "supabase" "Studio: $studio_url"
+    [ -n "$mcp_url" ] && print_kv_line "supabase" "MCP: $mcp_url"
+}
+
+build_template() {
+    check_command bun
+    log_step "1/3 Checking build prerequisites"
+    ensure_package_install "$SCRIPT_DIR"
+    log_step "2/3 Refreshing app env files"
+    sync_local_env "./coremvp build"
+
+    local build_log="$TEST_DIR/build.log"
+    log_step "3/3 Building template"
+    log_info "Building template..."
+    (
+        cd "$SCRIPT_DIR"
+        source_env_file
+        bun run build
+    ) 2>&1 | tee "$build_log"
+}
+
+resolve_e2e_dir() {
+    local candidate
+
+    if [ -n "${COREMVP_E2E_DIR:-}" ]; then
+        candidate="$COREMVP_E2E_DIR"
+        if [ -d "$candidate" ]; then
+            (cd "$candidate" && pwd)
+            return 0
+        fi
+
+        log_error "COREMVP_E2E_DIR does not exist: $candidate"
+        return 1
+    fi
+
+    candidate="$SCRIPT_DIR/e2e"
+    if [ -d "$candidate" ]; then
+        (cd "$candidate" && pwd)
+        return 0
+    fi
+
+    log_error "Template E2E harness not found. Restore the e2e directory or set COREMVP_E2E_DIR to a compatible harness."
+    return 1
+}
+
+ensure_e2e_dependencies() {
+    local e2e_dir="$1"
+    local install_log="$TEST_DIR/playwright-install.log"
+
+    check_command bun
+    ensure_package_install "$SCRIPT_DIR"
+    printf "  %b%s%b\n" "$BLUE" "Ensuring Playwright browser" "$NC"
+
+    if (
+        cd "$e2e_dir"
+        bunx --no-install playwright install --dry-run chromium \
+            | awk -F': ' '/Install location:/ { gsub(/^[[:space:]]+|[[:space:]]+$/, "", $2); print $2 }' \
+            | while IFS= read -r path; do
+                [ -d "$path" ] || exit 1
+            done
+    ) > "$install_log" 2>&1; then
+        printf "  %b%s%b\n" "$GREEN" "Playwright chromium already installed" "$NC"
+        return 0
+    fi
+
+    run_with_spinner_no_summary \
+        "Installing Playwright chromium..." \
+        "Playwright chromium ready" \
+        "$install_log" \
+        bash -lc "
+            cd \"\$1\"
+            bunx --no-install playwright install chromium &
+            pid=\$!
+            for _ in \$(seq 1 180); do
+                if ! kill -0 \"\$pid\" >/dev/null 2>&1; then
+                    wait \"\$pid\"
+                    exit \$?
+                fi
+                sleep 1
+            done
+            kill \"\$pid\" >/dev/null 2>&1 || true
+            wait \"\$pid\" >/dev/null 2>&1 || true
+            echo \"Timed out after 180 seconds installing Playwright chromium.\" >&2
+            exit 124
+        " bash "$e2e_dir"
+}
+
+ensure_web_app_running() {
+    check_command curl
+    local target_url="${TEST_BASE_URL:-$WEB_URL}"
+    local expected_checkout_id
+    local health_body
+
+    expected_checkout_id="$(node -e 'const { createHash } = require("node:crypto"); process.stdout.write(createHash("sha256").update(process.argv[1]).digest("hex").slice(0, 16))' "$SCRIPT_DIR")"
+    health_body="$(curl -fsS "$target_url/api/health" 2>/dev/null || true)"
+    if [[ "$health_body" == *'"runtimeContract":"coremvp-tanstack-start-local-e2e-v1"'* \
+        && "$health_body" == *"\"checkoutId\":\"$expected_checkout_id\""* ]]; then
+        printf "  %b%s%b\n" "$GREEN" "Web app is running from this template checkout at $target_url" "$NC"
+        return 0
+    fi
+
+    if [ -n "$health_body" ]; then
+        log_error "Web app at $target_url is not the current template checkout."
+    else
+        log_error "Web app is not running at $target_url."
+    fi
+    print_kv_line "next" "Start it from the template root with: bun run dev"
+    print_kv_line "next" "Set COREMVP_WEB_PORT or TEST_BASE_URL if your app uses a different port."
+    return 1
+}
+
+colorize_playwright_output() {
+    if ! [ -t 1 ]; then
+        cat
+        return
+    fi
+
+    local line
+    while IFS= read -r line; do
+        if [ -z "$line" ]; then
+            printf "\n"
+            continue
+        fi
+
+        case "$line" in
+            "[STEP "*)
+                printf "  %b%s%b\n" "$CYAN" "$line" "$NC"
+                ;;
+            "[SUCCESS]"*|"  [OK]"*|"[OK]"*)
+                printf "  %b%s%b\n" "$GREEN" "$line" "$NC"
+                ;;
+            "[ERROR]"*|"  [MISSING]"*|"[MISSING]"*)
+                printf "  %b%s%b\n" "$RED" "$line" "$NC"
+                ;;
+            "E2E SETUP:"*|"TANSTACK START TEMPLATE - "*|"LIFETIME PURCHASE COMPLETED SUCCESSFULLY"|"SUBSCRIPTION PURCHASE COMPLETED SUCCESSFULLY")
+                printf "  %b%s%b\n" "$ORANGE" "$line" "$NC"
+                ;;
+            *)
+                printf "  %s\n" "$line"
+                ;;
+        esac
+    done
+}
+
+run_playwright_suite() {
+    local suite_name="$1"
+    shift
+    local e2e_dir="${COREMVP_E2E_DIR:-$SCRIPT_DIR}"
+    ensure_e2e_dependencies "$e2e_dir"
+
+    local log_file="$TEST_DIR/${suite_name}.log"
+    local result=0
+    local is_headed="false"
+
+    for arg in "$@"; do
+        if [ "$arg" = "--headed" ]; then
+            is_headed="true"
+        fi
+    done
+
+    sync_local_env "./coremvp e2e $suite_name"
+    ensure_web_app_running
+
+    set +e
+    (
+        cd "$e2e_dir"
+        # Load refreshed app settings before Playwright imports pricing modules.
+        source_env_file
+        # shellcheck disable=SC2030
+        export TEST_BASE_URL="${TEST_BASE_URL:-$WEB_URL}"
+        if [ "$is_headed" = "true" ]; then
+            export CI=""
+            export PLAYWRIGHT_HEADED="true"
+        else
+            export CI=1
+            export PLAYWRIGHT_HEADED=""
+        fi
+        "$@"
+    ) 2>&1 | tee "$log_file" | colorize_playwright_output
+    result=${PIPESTATUS[0]}
+    set -e
+
+    return "$result"
+}
+
+ensure_webhook_secret_ready() {
+    local webhook_secret
+    webhook_secret="$(strip_wrapping_quotes "$(get_env_value "STRIPE_WEBHOOK_SECRET")")"
+
+    if [ -z "$webhook_secret" ] || [ "$webhook_secret" = "whsec_replace_me" ] || [ "$webhook_secret" = "whsec_your_webhook_secret" ]; then
+        log_error "STRIPE_WEBHOOK_SECRET is not ready. Run 'stripe listen --forward-to localhost:$WEB_PORT/api/webhooks/stripe', copy the displayed signing secret to .env.local, then restart bun run dev."
+        return 1
+    fi
+}
+
+ensure_lifetime_webhook_ready() {
+    local provider
+    provider="$(strip_wrapping_quotes "$(get_env_value PAYMENT_PROVIDER)")"
+    case "${provider:-stripe}" in
+        stripe) ensure_webhook_secret_ready ;;
+        polar)
+            local key
+            for key in POLAR_ACCESS_TOKEN POLAR_WEBHOOK_SECRET POLAR_ORGANIZATION_ID POLAR_INDIVIDUAL_PRODUCT_ID POLAR_TEAM_PRODUCT_ID; do
+                if [ -z "$(strip_wrapping_quotes "$(get_env_value "$key")")" ]; then
+                    log_error "$key is required for Polar lifetime proof. Configure it without printing secret values."
+                    return 1
+                fi
+            done
+            if [ "$(strip_wrapping_quotes "$(get_env_value POLAR_ENVIRONMENT)")" != "sandbox" ]; then
+                log_error "Local Polar billing proof requires POLAR_ENVIRONMENT=sandbox."
+                return 1
+            fi
+            log_info "Keep the human-started Polar sandbox webhook listener forwarding to /api/webhooks/polar."
+            ;;
+        *) log_error "PAYMENT_PROVIDER must be stripe or polar."; return 1 ;;
+    esac
+}
+
+ensure_subscription_webhook_ready() {
+    local provider key
+    provider="$(strip_wrapping_quotes "$(get_env_value PAYMENT_PROVIDER)")"
+    case "${provider:-stripe}" in
+        stripe) ensure_webhook_secret_ready ;;
+        polar)
+            for key in POLAR_ACCESS_TOKEN POLAR_WEBHOOK_SECRET POLAR_ORGANIZATION_ID POLAR_PRO_PRODUCT_ID_MONTHLY POLAR_PRO_PRODUCT_ID_YEARLY; do
+                if [ -z "$(strip_wrapping_quotes "$(get_env_value "$key")")" ]; then
+                    log_error "$key is required for Polar monthly and yearly subscription proof."
+                    return 1
+                fi
+            done
+            if [ "$(strip_wrapping_quotes "$(get_env_value POLAR_ENVIRONMENT)")" != "sandbox" ]; then
+                log_error "Local Polar billing proof requires POLAR_ENVIRONMENT=sandbox."
+                return 1
+            fi
+            log_info "Keep the Polar sandbox webhook listener forwarding to /api/webhooks/polar."
+            ;;
+        *) log_error "PAYMENT_PROVIDER must be stripe or polar."; return 1 ;;
+    esac
+}
+
+strip_wrapping_quotes() {
+    local value="$1"
+
+    case "$value" in
+        \"*\")
+            value="${value#\"}"
+            value="${value%\"}"
+            ;;
+        \'*\')
+            value="${value#\'}"
+            value="${value%\'}"
+            ;;
+    esac
+
+    printf '%s' "$value"
+}
+
+prompt_with_default() {
+    local label="$1"
+    local default_value="$2"
+    local result
+
+    if [ ! -t 0 ]; then
+        printf '%s' "$default_value"
+        return 0
+    fi
+
+    if [ -n "$default_value" ]; then
+        printf '  input    │ %s [default: %s]: ' "$label" "$default_value" >&2
+    else
+        printf '  input    │ %s: ' "$label" >&2
+    fi
+
+    if ! IFS= read -r result; then
+        result=""
+    fi
+
+    if [ -z "$result" ]; then
+        result="$default_value"
+    fi
+
+    printf '%s' "$result"
+}
+
+prompt_secret() {
+    local label="$1"
+    local result
+
+    if [ ! -t 0 ]; then
+        printf ''
+        return 0
+    fi
+
+    printf '  input    │ %s: ' "$label" >&2
+    IFS= read -rs result || result=""
+    printf '\n' >&2
+
+    printf '%s' "$result"
+}
+
+prompt_select_simple() {
+    local label="$1"
+    local default_index="$2"
+    shift 2
+    local options=("$@")
+    local count="${#options[@]}"
+    local selected="$default_index"
+    local key
+    local rest
+    local i
+
+    if [ "$count" -eq 0 ]; then
+        return 1
+    fi
+
+    if [ ! -t 0 ] && { [ ! -r /dev/tty ] || [ ! -w /dev/tty ]; }; then
+        printf '%s' "$default_index"
+        return 0
+    fi
+
+    printf '  input    │ %s [default: %s, use up/down then Enter]\n' "$label" "$((default_index + 1))" > /dev/tty
+    printf '  select   │\n' > /dev/tty
+
+    while true; do
+        for i in "${!options[@]}"; do
+            if [ "$i" -eq "$selected" ]; then
+                printf '  select   │ %b› %s%b\n' "$GREEN_BOLD" "${options[$i]}" "$NC" > /dev/tty
+            else
+                printf '  select   │   %b%s%b\n' "$DIM_WHITE" "${options[$i]}" "$NC" > /dev/tty
+            fi
+        done
+        printf '  select   │\n' > /dev/tty
+
+        IFS= read -rsn1 key < /dev/tty || key=""
+        case "$key" in
+            "")
+                printf '  input    │ %s: %s\n' "$label" "${options[$selected]}" > /dev/tty
+                printf '%s' "$selected"
+                return 0
+                ;;
+            $'\033')
+                IFS= read -rsn2 rest < /dev/tty || rest=""
+                case "$rest" in
+                    "[A")
+                        selected=$(((selected - 1 + count) % count))
+                        ;;
+                    "[B")
+                        selected=$(((selected + 1) % count))
+                        ;;
+                esac
+                ;;
+            [1-9])
+                if [ "$key" -le "$count" ]; then
+                    selected=$((key - 1))
+                    printf '  input    │ %s: %s\n' "$label" "${options[$selected]}" > /dev/tty
+                    printf '%s' "$selected"
+                    return 0
+                fi
+                ;;
+        esac
+
+        printf '\033[%sA' "$((count + 1))" > /dev/tty
+    done
+}
+
+cmd_build() {
+    build_template
+}
+
+cmd_seed() {
+    local mode="${1:-}"
+    local seed_file
+
+    case "$mode" in
+        lifetime)
+            seed_file="$SUPABASE_DIR/seed/lifetime/20230530040000_seed_data.sql"
+            log_step "1/2 Seeding lifetime catalog"
+            run_supabase_seed_file "$seed_file"
+            log_step "2/2 Catalog status"
+            cmd_seed status
+            ;;
+        subscription|recurring)
+            seed_file="$SUPABASE_DIR/seed/recurring/20230530040000_seed_data.sql"
+            log_step "1/2 Seeding subscription catalog"
+            run_supabase_seed_file "$seed_file"
+            log_step "2/2 Catalog status"
+            cmd_seed status
+            ;;
+        status)
+            log_step "1/1 Catalog status"
+            run_supabase_sql "
+                SELECT 'products=' || COUNT(*)::TEXT FROM products
+                UNION ALL
+                SELECT 'prices=' || COUNT(*)::TEXT FROM prices
+                UNION ALL
+                SELECT 'one_time=' || COUNT(*)::TEXT FROM prices WHERE type = 'one_time'
+                UNION ALL
+                SELECT 'recurring=' || COUNT(*)::TEXT FROM prices WHERE type = 'recurring'
+                UNION ALL
+                SELECT 'onboarding_email_deliveries=' || CASE WHEN to_regclass('public.onboarding_email_deliveries') IS NULL THEN 'missing' ELSE 'present' END
+                UNION ALL
+                SELECT 'stripe_webhook_events=' || CASE WHEN to_regclass('public.stripe_webhook_events') IS NULL THEN 'missing' ELSE 'present' END
+                UNION ALL
+                SELECT 'test_email_captures=' || CASE WHEN to_regclass('public.test_email_captures') IS NULL THEN 'missing' ELSE 'present' END;
+            " | while IFS= read -r line; do
+                [ -n "$line" ] && print_kv_line "catalog" "$line"
+            done
+            ;;
+        help|-h|--help|"")
+            cat <<'EOF'
+CoreMVP Seed CLI
+
+Usage:
+  ./coremvp seed lifetime
+  ./coremvp seed subscription
+  ./coremvp seed status
+
+Notes:
+  - `bunx supabase db reset` creates schema only.
+  - Seed products and prices explicitly after running the matching Stripe fixture.
+EOF
+            ;;
+        *)
+            log_error "Unknown seed mode: $mode"
+            log_info "Usage: ./coremvp seed lifetime|subscription|status"
+            return 1
+            ;;
+    esac
+}
+
+cmd_e2e_local() {
+    local suite="${1:-}"
+    shift || true
+    local e2e_dir
+
+    local extra_args=()
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --headed)
+                extra_args+=("--headed")
+                shift
+                ;;
+            *)
+                log_error "Unknown local E2E argument: $1"
+                log_info "Supported flag: --headed"
+                return 1
+                ;;
+        esac
+    done
+
+    log_step "1/3 Preparing local E2E dependencies"
+    case "$suite" in
+        auth)
+            log_step "2/3 Running local auth suite"
+            sync_local_env "./coremvp e2e auth"
+            source_env_file
+            run_playwright_suite \
+                "auth-e2e" \
+                env PLAYWRIGHT_NO_COPY_PROMPT=1 bunx --no-install playwright test --reporter=dot \
+                "${extra_args[@]+"${extra_args[@]}"}" \
+                tests/auth/signup.spec.ts \
+                tests/auth/signin.spec.ts \
+                tests/auth/hydration.spec.ts \
+                tests/auth/recovery-compatibility.spec.ts \
+                tests/auth/signout.spec.ts
+            ;;
+        auth:signin|signin)
+            log_step "2/3 Running local signin suite"
+            run_playwright_suite \
+                "auth-signin-e2e" \
+                env PLAYWRIGHT_NO_COPY_PROMPT=1 bunx --no-install playwright test --reporter=dot \
+                "${extra_args[@]+"${extra_args[@]}"}" \
+                tests/auth/signin.spec.ts \
+                tests/auth/hydration.spec.ts
+            ;;
+        auth:signup|signup)
+            log_step "2/3 Running local signup suite"
+            run_playwright_suite \
+                "auth-signup-e2e" \
+                env PLAYWRIGHT_NO_COPY_PROMPT=1 bunx --no-install playwright test --reporter=dot \
+                "${extra_args[@]+"${extra_args[@]}"}" \
+                tests/auth/signup.spec.ts
+            ;;
+        auth:signout|signout)
+            log_step "2/3 Running local signout suite"
+            run_playwright_suite \
+                "auth-signout-e2e" \
+                env PLAYWRIGHT_NO_COPY_PROMPT=1 bunx --no-install playwright test --reporter=dot \
+                "${extra_args[@]+"${extra_args[@]}"}" \
+                tests/auth/signout.spec.ts
+            ;;
+        organizations)
+            e2e_dir="$(resolve_e2e_dir)"
+            log_step "2/3 Running local organizations suite"
+            sync_local_env "./coremvp e2e organizations"
+            source_env_file
+            COREMVP_E2E_DIR="$e2e_dir" run_playwright_suite \
+                "organizations-e2e" \
+                bunx --no-install playwright test "${extra_args[@]+"${extra_args[@]}"}" --retries=0 tests/organizations.spec.ts
+            ;;
+        projects)
+            e2e_dir="$(resolve_e2e_dir)"
+            log_step "2/3 Running local Projects suite"
+            sync_local_env "./coremvp e2e projects"
+            source_env_file
+            COREMVP_E2E_DIR="$e2e_dir" run_playwright_suite \
+                "projects-e2e" \
+                bunx --no-install playwright test "${extra_args[@]+"${extra_args[@]}"}" --retries=0 tests/projects.spec.ts
+            ;;
+        dashboard:i18n)
+            e2e_dir="$(resolve_e2e_dir)"
+            log_step "2/3 Running local dashboard internationalization suite"
+            COREMVP_E2E_DIR="$e2e_dir" run_playwright_suite \
+                "dashboard-i18n-e2e" \
+                bunx --no-install playwright test "${extra_args[@]+"${extra_args[@]}"}" --retries=0 tests/dashboard-i18n.spec.ts
+            ;;
+        i18n)
+            if ! node "$SCRIPT_DIR/scripts/features/i18n.mjs" require-enabled; then
+                log_error "Internationalization is not ready. Run './coremvp feature enable i18n', then rerun this proof."
+                return 1
+            fi
+            e2e_dir="$SCRIPT_DIR"
+            log_step "2/3 Verifying local environment"
+            sync_local_env "./coremvp e2e i18n"
+            source_env_file
+            log_step "3/3 Running local internationalization suite"
+            COREMVP_E2E_DIR="$e2e_dir" run_playwright_suite \
+                "i18n-e2e" \
+                bunx --no-install playwright test "${extra_args[@]+"${extra_args[@]}"}" --retries=0 tests/i18n.spec.ts
+            ;;
+        billing:lifetime)
+            ensure_lifetime_webhook_ready
+            e2e_dir="$(resolve_e2e_dir)"
+            log_step "2/3 Verifying lifetime webhook listener"
+            log_info "Keep the selected provider listener running and restart bun run dev after configuring its signing secret."
+            log_step "3/3 Running local lifetime billing suite"
+            COREMVP_E2E_DIR="$e2e_dir" run_playwright_suite \
+                "billing-lifetime-e2e" \
+                bunx --no-install playwright test "${extra_args[@]+"${extra_args[@]}"}" tests/lifetime.spec.ts
+            ;;
+        billing:subscription)
+            ensure_subscription_webhook_ready
+            e2e_dir="$(resolve_e2e_dir)"
+            log_step "2/3 Verifying the selected provider webhook listener"
+            log_info "Keep the selected listener running and restart bun run dev after configuring its signing secret."
+            log_step "3/3 Running local subscription billing suite"
+            COREMVP_E2E_DIR="$e2e_dir" run_playwright_suite \
+                "billing-subscription-e2e" \
+                bunx --no-install playwright test "${extra_args[@]+"${extra_args[@]}"}" tests/subscription.spec.ts
+            ;;
+        *)
+            log_error "Unknown local e2e suite: ${suite:-<missing>}"
+            log_info "Usage: ./coremvp e2e auth|auth:signin|auth:signup|auth:signout|organizations|projects|i18n|dashboard:i18n|billing:lifetime|billing:subscription [--headed]"
+            return 1
+            ;;
+    esac
+}
+
+prod_e2e_url_default() {
+    local url
+
+    # shellcheck disable=SC2031
+    url="${TEST_BASE_URL:-}"
+    if [ -z "$url" ]; then
+        url="$(get_env_value "NEXT_PUBLIC_APP_URL" "$DEPLOY_ENV_FILE")"
+        url="$(strip_wrapping_quotes "$url")"
+    fi
+
+    printf '%s' "$url"
+}
+
+validate_production_url() {
+    local url="$1"
+    local authority
+    local host
+
+    case "$url" in
+        https://*) ;;
+        *)
+            log_error "Production app URL must start with https://"
+            return 1
+            ;;
+    esac
+
+    authority="${url#https://}"
+    authority="${authority%%/*}"
+    authority="${authority%%\?*}"
+    authority="${authority%%\#*}"
+    if [ -z "$authority" ] || [[ "$authority" == *"@"* ]]; then
+        log_error "Production app URL must include a valid public host"
+        return 1
+    fi
+
+    host="${authority%%:*}"
+    case "$authority" in
+        \[::1\]|\[::1\]:*) host="[::1]" ;;
+    esac
+
+    case "$host" in
+        localhost|*.localhost|127.*|0.0.0.0|"[::1]")
+            log_error "Production app URL must not use a local host"
+            return 1
+            ;;
+    esac
+}
+
+prod_e2e_env_value() {
+    local key="$1"
+    local value="${!key:-}"
+
+    if [ -z "$value" ]; then
+        value="$(get_env_value "$key" "$DEPLOY_ENV_FILE")"
+        value="$(strip_wrapping_quotes "$value")"
+    fi
+
+    if [ "$value" = "[SENSITIVE]" ]; then
+        log_error "Production E2E cannot use Vercel's [SENSITIVE] placeholder for $key. Replace the existing assignment in .env with the real local value; do not append a duplicate assignment."
+        return 1
+    fi
+
+    printf '%s' "$value"
+}
+
+prod_e2e_vercel_bypass_secret() {
+    printf '%s' "${VERCEL_AUTOMATION_BYPASS_SECRET:-${VERCEL_PROTECTION_BYPASS_SECRET:-}}"
+}
+
+run_prod_e2e_health_check() {
+    local base_url="$1"
+    local vercel_bypass_secret
+    local escaped_bypass_secret
+
+    vercel_bypass_secret="$(prod_e2e_vercel_bypass_secret)"
+    if [ -z "$vercel_bypass_secret" ]; then
+        curl -fsS "$base_url/api/health"
+        return
+    fi
+
+    case "$vercel_bypass_secret" in
+        *$'\n'*|*$'\r'*)
+            log_error "Vercel automation bypass secret must not contain a newline."
+            return 1
+            ;;
+    esac
+
+    escaped_bypass_secret="${vercel_bypass_secret//\\/\\\\}"
+    escaped_bypass_secret="${escaped_bypass_secret//\"/\\\"}"
+    printf 'header = "x-vercel-protection-bypass: %s"\nheader = "x-vercel-set-bypass-cookie: true"\n' \
+        "$escaped_bypass_secret" |
+        curl -fsS --config - "$base_url/api/health"
+}
+
+select_prod_e2e_auth_mode() {
+    local mode="${PROD_E2E_AUTH_MODE:-}"
+    local choice
+
+    case "$mode" in
+        existing|signup)
+            printf '%s' "$mode"
+            return 0
+            ;;
+    esac
+
+    choice="$(prompt_select_simple \
+        "Select auth proof" \
+        0 \
+        "Sign in with an existing confirmed user (default)" \
+        "Sign up through production UI and auto-confirm test user if needed")"
+
+    case "$choice" in
+        0)
+            printf 'existing'
+            ;;
+        1)
+            printf 'signup'
+            ;;
+        *)
+            log_error "Unknown production test-user mode: $choice"
+            return 1
+            ;;
+    esac
+}
+
+prod_e2e_specs_for_suite() {
+    local suite="$1"
+
+    case "$suite" in
+        auth)
+            printf '%s\n' "tests/prod/auth.spec.ts"
+            ;;
+        billing:lifetime)
+            printf '%s\n' "tests/prod/billing-guest-lifetime.spec.ts"
+            ;;
+        billing:subscription)
+            printf '%s\n' "tests/prod/billing-subscription.spec.ts"
+            ;;
+        *)
+            log_error "Unknown prod e2e suite: ${suite:-<missing>}"
+            log_info "Usage: ./coremvp prod e2e <auth|billing:lifetime|billing:subscription> [--headed]"
+            return 1
+            ;;
+    esac
+}
+
+generate_prod_e2e_email() {
+    local id
+
+    id="$(date -u +%Y%m%d%H%M%S)-$RANDOM"
+    printf 'prod-%s@coremvp.com' "$id"
+}
+
+generate_prod_e2e_password() {
+    local id
+
+    id="$(date -u +%s)$RANDOM"
+    printf 'CoreMVPProd%sAa1!' "$id"
+}
+
+cmd_e2e_prod() {
+    local suite="$1"
+    shift
+    local headed=""
+    if [ "${1:-}" = "--headed" ]; then headed="true"; fi
+    local e2e_dir
+    local base_url
+    local auth_mode
+    local email
+    local password
+    local supabase_url=""
+    local supabase_secret_key=""
+    local onboarding_link_source=""
+    local onboarding_link_file=""
+    local test_capture_token=""
+    local run_id
+    local output_dir
+    local log_file
+    local requires_hosted_user=true
+    local result=0
+    local specs=()
+    local spec
+
+    log_step "1/5 Checking production E2E prerequisites"
+    check_command curl
+    check_command bun
+    e2e_dir="$(resolve_e2e_dir)"
+
+    log_step "2/5 Resolving production target"
+    print_kv_line "env" "file: $DEPLOY_ENV_FILE"
+    base_url="$(prod_e2e_url_default)"
+    base_url="$(prompt_with_default "Production app URL" "$base_url")"
+    if [ -z "$base_url" ]; then
+        log_error "Production app URL is required. Set NEXT_PUBLIC_APP_URL in .env or enter the production URL."
+        return 1
+    fi
+    validate_production_url "$base_url" || return 1
+    print_kv_line "target" "$base_url"
+
+    if [[ "$suite" == billing:* ]]; then
+        local health_body billing_mode
+        health_body="$(run_prod_e2e_health_check "$base_url" 2>/dev/null)" || health_body=""
+        billing_mode="$(printf '%s' "$health_body" | bun -e 'try { const body = JSON.parse(await Bun.stdin.text()); console.log(body.billing === "test" || body.billing === "live" ? body.billing : "unknown"); } catch { console.log("unknown"); }')"
+        if [ "$billing_mode" != "test" ]; then
+            printf 'This app reports billing mode %s. Run billing checks against your Test environment, which uses test or sandbox billing.\n' "$billing_mode" >&2
+            return 1
+        fi
+    fi
+
+    case "$suite" in
+        billing:lifetime)
+            requires_hosted_user=false
+            ;;
+    esac
+
+    email=""
+    password=""
+    if [ "$requires_hosted_user" = true ]; then
+        log_step "3/5 Selecting production test user"
+        auth_mode="$(select_prod_e2e_auth_mode)"
+        print_kv_line "mode" "$auth_mode"
+        email="${PROD_E2E_EMAIL:-}"
+        password="${PROD_E2E_PASSWORD:-}"
+        if [ "$auth_mode" = "signup" ]; then
+            if [ -z "$email" ]; then
+                email="$(generate_prod_e2e_email)"
+                print_kv_line "email" "$email"
+            else
+                print_kv_line "email" "provided by env"
+            fi
+            if [ -z "$password" ]; then
+                password="$(generate_prod_e2e_password)"
+                print_kv_line "password" "generated"
+            else
+                print_kv_line "password" "provided by env"
+            fi
+        else
+            if [ -z "$email" ]; then
+                email="$(prompt_with_default "Test user email" "")"
+            else
+                print_kv_line "email" "provided by env"
+            fi
+            if [ -z "$password" ]; then
+                password="$(prompt_secret "Test user password")"
+            else
+                print_kv_line "password" "provided by env"
+            fi
+        fi
+        if [ -z "$email" ] || [ -z "$password" ]; then
+            log_error "Production E2E requires a test user email and password."
+            return 1
+        fi
+    else
+        log_step "3/5 Using production guest checkout"
+        auth_mode="guest"
+        print_kv_line "mode" "guest lifetime checkout"
+    fi
+
+    if [ "$auth_mode" = "signup" ]; then
+        supabase_url="$(prod_e2e_env_value "NEXT_PUBLIC_SUPABASE_URL")"
+        supabase_secret_key="$(prod_e2e_env_value "SUPABASE_SECRET_KEY")"
+
+        if [ -z "$supabase_url" ]; then
+            log_error "Production Sign up mode requires NEXT_PUBLIC_SUPABASE_URL in the shell or .env."
+            log_info "Configure NEXT_PUBLIC_SUPABASE_URL in .env, then rerun ./coremvp prod e2e auth."
+            return 1
+        fi
+
+        if [ -z "$supabase_secret_key" ]; then
+            log_error "Production Sign up mode requires SUPABASE_SECRET_KEY locally."
+            log_info "This local harness key confirms the UI-created Supabase test user when needed."
+            log_info "It must not be exposed to the browser. Production server-side guest billing env is configured separately when explicitly approved."
+            return 1
+        fi
+
+        print_kv_line "supabase" "url: resolved"
+        print_kv_line "supabase" "secret: local key found"
+    fi
+
+    log_step "4/5 Preparing and running production E2E suite"
+    while IFS= read -r spec; do
+        specs+=("$spec")
+    done < <(prod_e2e_specs_for_suite "$suite")
+    if [ "${#specs[@]}" -eq 0 ]; then
+        log_error "No production E2E specs resolved."
+        return 1
+    fi
+
+    case "$suite" in
+        billing:lifetime)
+            onboarding_link_file="${COREMVP_CUSTOMER_ONBOARDING_LINK_FILE:-${COREMVP_ONBOARDING_LINK_FILE:-}}"
+            onboarding_link_source="${COREMVP_ONBOARDING_LINK_SOURCE:-}"
+
+            if [ -z "$onboarding_link_source" ]; then
+                if [ -n "$onboarding_link_file" ]; then
+                    onboarding_link_source="customer_email_file"
+                else
+                    onboarding_link_source="test_capture"
+                fi
+            fi
+
+            case "$onboarding_link_source" in
+                test_capture)
+                    test_capture_token="$(prod_e2e_env_value "TEST_EMAIL_CAPTURE_TOKEN")"
+                    if [ -z "$test_capture_token" ]; then
+                        log_error "Production lifetime proof requires TEST_EMAIL_CAPTURE_TOKEN in the shell or .env when EMAIL_DELIVERY_MODE=test_capture."
+                        return 1
+                    fi
+                    print_kv_line "onboarding" "protected test capture"
+                    ;;
+                customer_email_file|customer-visible-email-file)
+                    if [ -z "$onboarding_link_file" ]; then
+                        log_error "Production lifetime proof requires COREMVP_CUSTOMER_ONBOARDING_LINK_FILE for customer email proof."
+                        return 1
+                    fi
+                    print_kv_line "onboarding" "customer-visible email file"
+                    ;;
+                *)
+                    log_error "Unknown production onboarding link source: $onboarding_link_source"
+                    return 1
+                    ;;
+            esac
+            ;;
+    esac
+
+    run_id="$(date -u +%Y%m%dT%H%M%SZ)"
+    output_dir="$TEST_DIR/prod-e2e-${suite//[:\/]/-}-$run_id"
+    log_file="$output_dir/playwright.log"
+    mkdir -p "$output_dir"
+
+    print_kv_line "suite" "$suite"
+    print_kv_line "auth" "$auth_mode"
+    print_kv_line "output" "$output_dir"
+    print_kv_line "safety" "no DB reset, no Stripe fixtures, no stripe listen"
+    if [ -n "$(prod_e2e_vercel_bypass_secret)" ]; then
+        print_kv_line "protection" "Vercel automation bypass header enabled"
+    fi
+
+    if run_prod_e2e_health_check "$base_url" >/dev/null 2>&1; then
+        print_kv_line "health" "ok"
+    else
+        log_error "Production health check failed: $base_url/api/health"
+        return 1
+    fi
+
+    ensure_e2e_dependencies "$e2e_dir"
+
+    set +e
+    (
+        cd "$e2e_dir"
+        TEST_BASE_URL="$base_url" \
+        PROD_E2E_EMAIL="$email" \
+        PROD_E2E_PASSWORD="$password" \
+        PROD_E2E_AUTH_MODE="$auth_mode" \
+        PROD_E2E_SUITE="$suite" \
+        PROD_E2E_SUPABASE_URL="$supabase_url" \
+        SUPABASE_SECRET_KEY="$supabase_secret_key" \
+        COREMVP_ONBOARDING_LINK_SOURCE="$onboarding_link_source" \
+        COREMVP_CUSTOMER_ONBOARDING_LINK_FILE="$onboarding_link_file" \
+        COREMVP_HOSTED_BACKEND_URL="$base_url" \
+        TEST_EMAIL_CAPTURE_TOKEN="$test_capture_token" \
+        CI="$( [ -n "$headed" ] || printf 1 )" \
+        PLAYWRIGHT_HEADED="$headed" \
+        bunx --no-install playwright test "${specs[@]}" ${headed:+--headed}
+    ) 2>&1 | tee "$log_file"
+    result=${PIPESTATUS[0]}
+    set -e
+
+    log_step "5/5 Summary"
+    if [ "$result" -ne 0 ]; then
+        print_kv_line "result" "production E2E failed"
+        print_kv_line "log" "$log_file"
+        print_kv_line "next" "inspect $log_file and Playwright failure artifacts in $SCRIPT_DIR/tmp/tests/e2e-results"
+        return "$result"
+    fi
+
+    print_kv_line "result" "production E2E passed"
+    print_kv_line "target" "$base_url"
+    print_kv_line "output" "$output_dir"
+    if [ "$auth_mode" = "signup" ]; then
+        print_kv_line "test user" "$email"
+    fi
+}
+
+cmd_e2e() {
+    local suite="${1:-}"
+
+    case "$suite" in
+        auth|auth:signin|auth:signup|auth:signout|signin|signup|signout|organizations|projects|i18n|dashboard:i18n|billing:lifetime|billing:subscription)
+            shift || true
+            cmd_e2e_local "$suite" "$@"
+            ;;
+        help|-h|--help|"")
+            cat <<'EOF'
+CoreMVP E2E CLI
+
+Usage:
+  ./coremvp e2e <suite> [--headed]
+
+Local suites:
+  auth
+  auth:signin
+  auth:signup
+  auth:signout
+  organizations
+  projects
+  i18n
+  billing:lifetime
+  billing:subscription
+
+Production proof:
+  ./coremvp prod e2e <auth|billing:lifetime|billing:subscription> [--headed]
+  ./coremvp prod e2e smoke <production-url>
+EOF
+            ;;
+        *)
+            log_error "Unknown local E2E suite: $suite"
+            log_info "Usage: ./coremvp e2e <suite> [--headed]"
+            return 1
+            ;;
+    esac
+}
+
+show_prod_help() {
+    cat <<'EOF'
+CoreMVP Production CLI
+
+Usage:
+  ./coremvp prod e2e <auth|billing:lifetime|billing:subscription> [--headed]
+  ./coremvp prod e2e smoke <production-url>
+
+Notes:
+  - prod means the production target, not preview, staging, or local.
+  - Production URL validation does not attest canonical deployment identity.
+EOF
+}
+
+cmd_prod() {
+    local command="${1:-}"
+    local suite
+
+    case "$command" in
+        e2e)
+            shift || true
+            suite="${1:-}"
+            shift || true
+            case "$suite" in
+                auth|billing:lifetime|billing:subscription)
+                    if [ "$#" -gt 1 ] || { [ "$#" -eq 1 ] && [ "$1" != "--headed" ]; }; then
+                        log_error "Unknown production E2E argument: $1"
+                        show_prod_help
+                        return 1
+                    fi
+                    cmd_e2e_prod "$suite" "$@"
+                    ;;
+                smoke)
+                    if [ "$#" -ne 1 ]; then
+                        log_error "Production smoke requires exactly one URL"
+                        show_prod_help
+                        return 1
+                    fi
+                    case "$1" in
+                        -h|--help)
+                            "$DEPLOY_SCRIPT_DIR/hosted-smoke.sh" "$1"
+                            return $?
+                            ;;
+                    esac
+                    validate_production_url "$1" || return 1
+                    "$DEPLOY_SCRIPT_DIR/hosted-smoke.sh" "$1"
+                    ;;
+                help|-h|--help|"")
+                    show_prod_help
+                    ;;
+                *)
+                    log_error "Unknown production E2E suite: $suite"
+                    show_prod_help
+                    return 1
+                    ;;
+            esac
+            ;;
+        help|-h|--help|"")
+            show_prod_help
+            ;;
+        *)
+            log_error "Unknown production command: $command"
+            show_prod_help
+            return 1
+            ;;
+    esac
+}
+
+cmd_env() {
+    local command="${1:-list}"
+    shift || true
+
+    case "$command" in
+        sync)
+            log_step "1/1 Syncing local app env"
+            sync_local_env "./coremvp env sync"
+            log_ok "Local app env synced"
+            ;;
+        list|"")
+            "$DEPLOY_SCRIPT_DIR/env-list.sh" "$@"
+            ;;
+        help|-h|--help)
+            show_env_help
+            ;;
+        *)
+            log_error "Unknown env command: $command"
+            show_env_help
+            return 1
+            ;;
+    esac
+}
+
+cmd_loader_demo() {
+    local duration="${1:-5}"
+    local label="Starting local Supabase and preparing env files..."
+    local frame_index=0
+    local iterations
+    local lines=4
+
+    if ! [[ "$duration" =~ ^[0-9]+$ ]] || [ "$duration" -le 0 ]; then
+        log_error "Loader demo duration must be a positive integer number of seconds."
+        return 1
+    fi
+
+    log_step "1/1 Previewing native terminal loaders"
+    log_info "Showing pixel, quad, arc, and pulse for ${duration}s"
+
+    if ! spinner_enabled; then
+        printf '%s\n' "$(render_loader_demo_line pixel "$label" 0)"
+        printf '%s\n' "$(render_loader_demo_line quad "$label" 0)"
+        printf '%s\n' "$(render_loader_demo_line arc "$label" 0)"
+        printf '%s\n' "$(render_loader_demo_line pulse "$label" 0)"
+        return 0
+    fi
+
+    iterations=$((duration * 12))
+
+    printf '%s\n' "$(render_loader_demo_line pixel "$label" 0)"
+    printf '%s\n' "$(render_loader_demo_line quad "$label" 0)"
+    printf '%s\n' "$(render_loader_demo_line arc "$label" 0)"
+    printf '%s\n' "$(render_loader_demo_line pulse "$label" 0)"
+
+    while [ "$frame_index" -lt "$iterations" ]; do
+        printf '\033[%sA' "$lines"
+        printf '\r\033[K%s\n' "$(render_loader_demo_line pixel "$label" "$frame_index")"
+        printf '\r\033[K%s\n' "$(render_loader_demo_line quad "$label" "$frame_index")"
+        printf '\r\033[K%s\n' "$(render_loader_demo_line arc "$label" "$frame_index")"
+        printf '\r\033[K%s\n' "$(render_loader_demo_line pulse "$label" "$frame_index")"
+        sleep 0.08
+        frame_index=$((frame_index + 1))
+    done
+
+    log_ok "Loader preview complete"
+}
+
+show_feature_help() {
+    cat <<'EOF'
+CoreMVP Feature CLI
+
+Usage:
+  ./coremvp feature enable i18n
+  ./coremvp feature status i18n
+
+Notes:
+  - Internationalization is an isolated showcase and is disabled by default.
+  - Enabling changes only examples/i18n/config.json; it does not edit app source or env files.
+EOF
+}
+
+cmd_feature() {
+    local command="${1:-help}"
+    local feature="${2:-}"
+
+    if [ "$#" -gt 2 ]; then
+        log_error "Feature commands accept exactly one command and one feature name."
+        show_feature_help
+        return 1
+    fi
+
+    case "$command:$feature" in
+        enable:i18n)
+            node "$SCRIPT_DIR/scripts/features/i18n.mjs" enable
+            ;;
+        status:i18n)
+            node "$SCRIPT_DIR/scripts/features/i18n.mjs" status
+            ;;
+        help:|help:*|-h:*|--help:*|:*)
+            show_feature_help
+            ;;
+        *)
+            log_error "Unknown feature command: $command ${feature:-}"
+            show_feature_help
+            return 1
+            ;;
+    esac
+}
+
+main() {
+    local command="${1:-help}"
+    shift || true
+
+    case "$command" in
+        build)
+            cmd_build "$@"
+            ;;
+        seed)
+            cmd_seed "$@"
+            ;;
+        feature)
+            cmd_feature "$@"
+            ;;
+        env)
+            cmd_env "$@"
+            ;;
+        loader:demo|demo:loaders)
+            cmd_loader_demo "$@"
+            ;;
+        e2e)
+            cmd_e2e "$@"
+            ;;
+        prod)
+            cmd_prod "$@"
+            ;;
+        help|-h|--help)
+            show_help
+            ;;
+        *)
+            log_error "Unknown command: $command"
+            show_help
+            return 1
+            ;;
+    esac
+}
+
+main "$@"

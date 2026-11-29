@@ -1,0 +1,34 @@
+.panels
+  [data-slot="card"]:has([data-slot="card-header"]):has(
+    [data-slot="card-content"]
+  ) {
+  gap: 0;
+  overflow: hidden;
+  padding-block: 0;
+}
+
+.panels
+  [data-slot="card"]:has([data-slot="card-content"])
+  [data-slot="card-header"] {
+  background: var(--card);
+  padding-block: var(--dashboard-card-header-padding, 1rem);
+}
+
+.panels
+  [data-slot="card"]:has([data-slot="card-header"])
+  [data-slot="card-content"] {
+  background: var(--card);
+  padding-block: var(--dashboard-card-content-padding, 1rem);
+}
+
+.panels
+  [data-slot="card"]:has([data-slot="card-header"])
+  [data-slot="card-footer"] {
+  background: var(--muted);
+  border-top: 1px solid var(--border);
+  padding-block: var(--dashboard-card-footer-padding, 0.75rem);
+}
+
+.panels [data-slot="card"] > [data-slot="questionnaire-item"] {
+  gap: 0;
+}

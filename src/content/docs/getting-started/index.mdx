@@ -1,0 +1,151 @@
+---
+title: Getting Started
+description: Install the standalone TanStack Start template and run it locally with Supabase.
+---
+
+import { Steps, Step } from "fumadocs-ui/components/steps";
+import { Cards, Card } from "fumadocs-ui/components/card";
+
+## Run the template locally
+
+Use this path first. By the end, you will have:
+
+- TanStack Start app running on `localhost:3000`
+- Local Supabase on `localhost:54321`
+
+Configure your billing provider after the app runs locally: use
+[Stripe](/docs/features/payments#stripe-setup), the default, or
+[Polar](/docs/features/polar).
+
+## Prerequisites
+
+Before starting, ensure you have:
+
+- **Node.js 22.23.4+ on 22.x or 24.22.1+ on 24.x** (Node 24 is the reference runtime) for the current Supabase client, managed deployment, and hosted-test helpers
+- **Bun 1.4+** (the lockfile was produced with 1.4.3) for dependency installation, the local app, and project CLIs
+- **Docker** for local Supabase
+- **Stripe CLI** for Stripe billing, or **Polar CLI** for Polar billing
+- **Git** for version control
+
+For Vercel deployment, use its supported 22.x or 24.x runtime; Vercel manages
+minor and patch updates.
+
+## Local setup
+
+<Steps>
+<Step>
+### Clone and Install
+
+```bash interactive=true
+git clone <your-repo-url>
+cd your-project
+bun install --frozen-lockfile
+```
+
+</Step>
+
+<Step>
+### Start Supabase
+
+If another local app or Supabase project is already running, use
+[Run another project](https://coremvp.com/en/docs/getting-started/run-locally#run-another-project)
+as your complete local setup path instead of the remaining setup steps below.
+After your app runs at its selected origin, continue with [Next Steps](#next-steps).
+
+```bash interactive=true
+bunx supabase start
+```
+
+This starts PostgreSQL, Auth, and other Supabase services locally.
+Do not run `supabase init`; this template already includes the Supabase config,
+migrations, and local auth settings.
+
+</Step>
+
+<Step>
+### Verify Local Migrations
+
+```bash interactive=true
+bunx supabase migration list --local
+```
+
+Every checked-in migration should have matching local and remote versions
+in the table or JSON output. With `--local`, remote versions are those applied
+to your local database. Healthy local services alone do not confirm the
+application schema is ready.
+
+If only applied versions are missing on this new empty local database:
+
+```bash interactive=true
+bunx supabase db reset --local
+```
+
+Reset replaces local database data. Do not run it with data you need to keep.
+Check the migration list again and stop on an error or missing version before
+starting the app.
+
+Continue only when all local and applied versions match. For any other mismatch
+or a command error, stop and inspect the migration history; do not reset merely
+to make the check pass.
+
+</Step>
+
+<Step>
+### Configure Environment
+
+```bash interactive=true
+./coremvp env sync
+```
+
+The template CLI creates `.env.local`, reads local Supabase status, and writes
+the local runtime values.
+
+</Step>
+
+<Step>
+### Start Development
+
+```bash interactive=true
+bun run dev
+```
+
+Visit [http://localhost:3000](http://localhost:3000) to see your app.
+
+`./coremvp env sync` expects local Supabase to already be running. The app
+itself runs with `bun run dev`.
+
+</Step>
+</Steps>
+
+## Troubleshooting
+
+If local Supabase fails with
+`template database "template1" has a collation version mismatch`, recreate the
+local Supabase data volume:
+
+```bash interactive=true
+bunx supabase stop --no-backup
+bunx supabase start
+```
+
+This deletes local Supabase data for this template checkout.
+
+## Next Steps
+
+<Cards>
+  <Card
+    title="Project Structure"
+    href="/docs/getting-started/project-structure"
+    description="Understand the codebase"
+  />
+  <Card
+    title="Configuration"
+    href="/docs/getting-started/configuration"
+    description="Environment variables"
+  />
+  <Card
+    title="Payments"
+    href="/docs/features/payments"
+    description="Choose Stripe or Polar and test billing"
+  />
+</Cards>

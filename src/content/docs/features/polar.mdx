@@ -1,0 +1,330 @@
+---
+title: Polar Billing
+description: Configure lifetime and recurring Polar checkout, customer management and application access.
+---
+
+import { Step, Steps } from "fumadocs-ui/components/steps";
+
+Set `PAYMENT_PROVIDER=polar` to use Polar for new lifetime and monthly/yearly
+subscription checkout. Stripe remains the default. Existing purchases and
+subscriptions keep their provider ownership and management paths when the
+checkout provider changes. Recurring checkout requires a signed-in account.
+
+To remove an unused integration, follow the framework-specific removal steps in [Use One Billing Provider](https://coremvp.com/en/docs/billing/use-one-provider). Changing the checkout provider alone preserves installed readers, portals and webhook handling for existing billing.
+
+<Steps>
+  <Step>
+    ## Prepare the local application
+
+    Complete [local setup](/docs/getting-started), then apply pending feature
+    migrations from the template root:
+
+    ```bash
+    bunx supabase migration up --local
+    ```
+
+    The Polar migrations add checkout/purchase, webhook-event and subscription
+    tables. Purchase confirmation reuses `onboarding_email_deliveries`. They preserve existing Stripe records. Do not reset a database that
+    contains data you need to keep.
+
+  </Step>
+
+  <Step>
+    ## Connect the CLI to the sandbox
+
+    These commands use [Polar CLI 2.0.2](https://github.com/polarsource/polar/releases/tag/%40polar-sh%2Fcli%402.0.2).
+    Download the archive for your platform and architecture from that release,
+    verify it against the release's `checksums.txt`, and place the extracted
+    binary on your PATH using the [official CLI guide](https://polar.sh/docs/integrate/cli/introduction).
+    Then check the installed version and commands:
+
+    ```bash
+    polar --version
+    polar --help
+    ```
+
+    Continue only if `polar --version` reports 2.0.2. Stop on a mismatch and
+    keep 2.0.2 for this walkthrough; `polar update` installs the latest release.
+
+    Create a sandbox [organization access token](https://polar.sh/docs/integrate/oat)
+    for the local workflow. Catalog creation and inspection need
+    `organizations:read` and `products:write`; checkout and fulfillment need
+    `checkouts:write` and `orders:read`; the CLI listener needs `webhooks:write`.
+    Add `discounts:write` or `refunds:write` when testing those operations.
+    Subscription lifecycle operations need `subscriptions:write`; customer
+    portal creation needs `customer_sessions:write`.
+    A single development token can serve both the CLI and local application.
+
+    Enter it privately in your terminal, without putting its value in shell
+    history or command arguments:
+
+    ```sh
+    printf 'Polar sandbox token: '
+    stty -echo
+    IFS= read -r POLAR_ACCESS_TOKEN
+    stty echo
+    printf '\n'
+    export POLAR_ACCESS_TOKEN
+    export POLAR_ENVIRONMENT=sandbox
+    polar organizations get <sandbox-organization-id>
+    ```
+
+    The command returns JSON. Stop if the returned organization is not your
+    intended sandbox organization.
+    Token environment variables override the CLI's saved OAuth session. Always
+    set the environment explicitly: token authentication defaults to production.
+    Sandbox accounts, tokens and product IDs are separate from production.
+
+  </Step>
+
+  <Step>
+    ## Create the recurring offers
+
+    The supplied payloads define Starter, Pro and Business, each as a separate
+    monthly and yearly fixed-price product. Create the six offers through the
+    native CLI:
+
+    ```bash
+    for offer in starter-monthly starter-yearly pro-monthly pro-yearly business-monthly business-yearly; do
+      polar products create --org <sandbox-organization-id> --data "$(cat "supabase/polar/subscriptions/$offer.json")"
+    done
+    polar products list --org <sandbox-organization-id> --is-recurring=true
+    ```
+
+    The product commands return JSON. Keep the payload amounts and displayed plans in `src/config/pricing.config.ts`
+    aligned. The server accepts the source tier and cadence, then verifies its
+    configured product, organization, recurring interval and single fixed price.
+    Missing mappings leave that offer unavailable; they never select Stripe as
+    a fallback.
+
+  </Step>
+
+  <Step>
+    ## Create the lifetime offers
+
+    Create one fixed, one-time price per product. These commands match the
+    example Individual and Team prices; replace their names and amounts when
+    adapting your product:
+
+    ```bash
+    polar products create --org <sandbox-organization-id> --data '{"name":"Individual","recurring_interval":null,"prices":[{"amount_type":"fixed","price_currency":"usd","price_amount":29900}]}'
+    polar products create --org <sandbox-organization-id> --data '{"name":"Team","recurring_interval":null,"prices":[{"amount_type":"fixed","price_currency":"usd","price_amount":79900}]}'
+    polar products list --org <sandbox-organization-id> --is-recurring=false
+    ```
+
+    The integration supports a single active fixed catalog price on each
+    configured product. Recurring, custom, free and ad-hoc price types are not
+    lifetime offers. Keep displayed prices/features in
+    `src/config/pricing.config.ts` aligned with your provider catalog.
+
+  </Step>
+
+  <Step>
+    ## Configure the application and listener
+
+    Save the development token in ignored `.env.local`; keep it server-only.
+    The application itself uses `checkouts:write`, `products:read`,
+    `orders:read`, `subscriptions:read` and `customer_sessions:write`.
+    The CLI's catalog and test operations need the additional
+    development permissions above. Add the organization and product IDs:
+
+    ```dotenv
+    PAYMENT_PROVIDER=polar
+    POLAR_ENVIRONMENT=sandbox
+    POLAR_ORGANIZATION_ID=<sandbox-organization-id>
+    POLAR_INDIVIDUAL_PRODUCT_ID=<individual-product-id>
+    POLAR_TEAM_PRODUCT_ID=<team-product-id>
+    POLAR_STARTER_PRODUCT_ID_MONTHLY=<starter-monthly-product-id>
+    POLAR_STARTER_PRODUCT_ID_YEARLY=<starter-yearly-product-id>
+    POLAR_PRO_PRODUCT_ID_MONTHLY=<pro-monthly-product-id>
+    POLAR_PRO_PRODUCT_ID_YEARLY=<pro-yearly-product-id>
+    POLAR_BUSINESS_PRODUCT_ID_MONTHLY=<business-monthly-product-id>
+    POLAR_BUSINESS_PRODUCT_ID_YEARLY=<business-yearly-product-id>
+    POLAR_ACCESS_TOKEN=<sandbox-organization-access-token>
+    ```
+
+    In your own terminal, start the listener:
+
+    ```bash
+    polar listen http://localhost:3000/api/webhooks/polar --org <sandbox-organization-id>
+    ```
+
+    The listener displays a signing secret. Copy it into `POLAR_WEBHOOK_SECRET`
+    in ignored `.env.local`, then start or restart `bun run dev`. Keep the secret
+    out of command arguments, screenshots, logs and commits. Use your app's
+    actual local port if it differs from 3000.
+
+    Open `/pricing`. The browser sends a source tier ID; the server selects the
+    configured provider product. The application creates Checkout through the
+    SDK. CLI 2.0.2 exposes checkout inspection, not checkout creation.
+    Open `/pricing/subscription` while signed in to choose a recurring offer.
+    Customer Sessions for the Polar portal also use the SDK because CLI 2.0.2
+    does not expose that resource.
+
+  </Step>
+
+  <Step>
+    ## Prove a real sandbox purchase
+
+    You can first run the account-free regression tests:
+
+    ```bash
+    bun run test
+    ```
+
+    These exercise application decisions and signed fixtures with controlled
+    provider responses. They do not prove a real payment or database round trip.
+
+    For guest onboarding proof, configure `EMAIL_DELIVERY_MODE=test_capture`,
+    a server-only `TEST_EMAIL_CAPTURE_TOKEN`, and `POLAR_TEST_EMAIL` with a
+    mailbox belonging to your sandbox organization. The test uses a unique
+    plus-address alias. Restart the app after changing settings.
+
+    The lifetime suite requires both `POLAR_INDIVIDUAL_PRODUCT_ID` and
+    `POLAR_TEAM_PRODUCT_ID`: the returning guest buys the second lifetime offer
+    after setting up the account. The subscription suite requires both
+    `POLAR_PRO_PRODUCT_ID_MONTHLY` and `POLAR_PRO_PRODUCT_ID_YEARLY`. These are
+    prerequisites for the maintained test journeys; your application only needs
+    mappings for the offers you sell.
+
+    Keep the app and listener running, then run:
+
+    ```bash
+    ./coremvp e2e billing:lifetime
+    ./coremvp e2e billing:subscription
+    ```
+
+    With Polar selected, this suite covers signed-in payment and guest payment
+    followed by password setup. It expects a real sandbox checkout, processing of the signed payment confirmation, persisted authenticated lifetime access and protected
+    HTML and Markdown, and checks the Polar billing summary. Signing out must
+    deny protected content. It uses Polar's sandbox card `4242 4242 4242 4242`.
+    The subscription suite runs Pro monthly and Pro yearly purchases with fresh
+    signed-in buyers. It checks fulfillment after confirmed payment, both authenticated
+    subscription readers, the owned Polar portal and protected HTML/Markdown.
+    A recurring payment must not create lifetime access.
+
+    To exercise a discount, create a percentage discount restricted to your test
+    products with `polar discounts create --help`, then set its code in
+    `POLAR_TEST_DISCOUNT_CODE` before running the same suite. A 100% discount on
+    an approved fixed offer completes without card inputs. Set
+    `POLAR_TEST_BILLING_COUNTRY="United Kingdom"` for a separate tax-inclusive
+    checkout. The default address is in the United States. These settings belong
+    to the local test runner; they do not change the application's offer.
+
+    For SQL concurrency, immutable ownership, RLS and retained-migration proof
+    against your disposable local Supabase instance, run:
+
+    ```bash
+    bun --env-file=.env.local test ./e2e/integration/polar-repository.test.ts
+    bun --env-file=.env.local test ./e2e/integration/polar-subscription-repository.test.ts
+    ```
+
+    This uses real local PostgreSQL with owned test rows and cleanup. It does not
+    make a provider payment or replace the hosted-checkout suite.
+
+    With the listener running, print a reproducible sample payload without
+    sending it:
+
+    ```bash
+    polar trigger order.paid --org <sandbox-organization-id> --seed 7 --json
+    ```
+
+    To send the synthetic event through the listener as an ingress check, omit
+    `--json`:
+
+    ```bash
+    polar trigger order.paid --org <sandbox-organization-id> --seed 7
+    ```
+
+    Generated IDs create no provider order or local checkout binding, so a
+    generated payment event must not grant access. This synthetic event does not
+    prove payment. Use `polar checkouts get <checkout-id>` and
+    `polar orders get <order-id>` for provider readback after a real checkout.
+
+  </Step>
+</Steps>
+
+## Purchase and refund behavior
+
+`/api/webhooks/polar` verifies the raw delivery signature. Only `order.paid`
+can establish the initial purchase, after Order and Checkout readback agree
+with the application's saved offer and buyer. A redirect, metadata or
+`order.created` does not grant access. Guests use the existing Supabase account
+setup and onboarding email path.
+
+Lifetime access has the same refund policy as the existing Stripe integration:
+partial and full refunds do not automatically remove application access.
+Refund notifications do not create a purchase. A refund from Polar's dashboard
+may revoke Polar-hosted benefits separately; those are not this application's
+persisted access authority. Review this policy against your own product terms.
+
+Changing `PAYMENT_PROVIDER` affects new checkout. Keep the previous
+provider's webhook endpoint and credentials configured for outstanding payments
+and retries. Persisted Stripe lifetime purchases and Polar purchases in the
+current `POLAR_ENVIRONMENT` continue to grant access.
+
+## Subscription access and customer management
+
+A Polar subscription grants access while its current status is active and its
+verified funded interval contains the current time. A verified current trial
+can grant access until its trial end. Scheduled or actual termination caps
+either path; `past_due`, `unpaid`, and terminal states deny access.
+
+Each settled recurring order must identify the owned subscription/customer,
+approved fixed offer, currency and line service interval. An advanced provider
+billing period or a cycle-created notification alone does not extend access.
+Zero-value trial orders have no fixed-price line and do not establish
+funded coverage. An approved discounted fixed offer remains a separate case.
+
+Plan and cadence changes among configured recurring offers use the actual
+settled replacement line, including a credit-funded annual-to-monthly change
+that shortens the funded interval. Older deliveries cannot restore superseded
+coverage. Bounded recovery can apply verified contiguous billing periods with confirmed payments; a future,
+gapped or ambiguous interval preserves existing valid coverage and marks the
+subscription for reconciliation. There is no automatic grace period when a payment is missing.
+
+`GET /api/user/status` includes stored Stripe subscriptions and Polar
+subscriptions from the current `POLAR_ENVIRONMENT`, including ineligible states.
+Its `managementTargets` use the same Polar environment boundary; its singular
+`subscription` remains the first eligible relationship for compatibility.
+`/api/user/subscription` uses the same eligibility decision. The billing page
+lists those subscriptions and provider-labelled management actions even after
+access ends. Switching `POLAR_ENVIRONMENT` excludes the other environment's
+access and management targets while retaining its history. `PAYMENT_PROVIDER`
+selects new checkout independently of these readers. Stripe subscription actions
+resolve the owned subscription's actual Stripe customer, so a later customer
+snapshot cannot send the buyer to another billing account.
+
+The browser posts an owned target from `managementTargets` to
+`/api/billing/portal`. The server authenticates the buyer and selects the provider
+customer. It returns only the destination URL, with a fixed application return
+path. Raw customer IDs, redirect parameters, email and metadata do not authorize
+portal access or establish purchase ownership.
+
+## Before taking live payments
+
+Sandbox proof does not establish seller approval or live readiness. Review
+your provider account, product, privacy and buyer disclosures, refund policy,
+receipt/support responsibilities and hosted webhook configuration. A hosted
+Polar endpoint must subscribe to `order.paid`, `order.refunded`,
+`subscription.created`, `subscription.updated`, `subscription.active`,
+`subscription.cycled`, `subscription.canceled`, `subscription.uncanceled`,
+`subscription.revoked`, `subscription.past_due`, `subscription.paused` and
+`subscription.resumed`. Live setup
+uses separate production credentials and product IDs, with
+`POLAR_ENVIRONMENT=production`. Do not use sandbox cards there.
+
+Limit the production application's token to `checkouts:write`, `products:read`,
+`orders:read`, `subscriptions:read` and `customer_sessions:write`.
+Catalog administration, subscription updates, discounts, refunds and webhook
+management are operator tasks; their development permissions do not belong in
+the deployed application's token.
+
+The current `prod e2e billing:lifetime` and `prod e2e billing:subscription` lanes remain Stripe-specific. Run the
+documented local Polar sandbox journey. The [hosted Polar setup guide](https://coremvp.com/en/docs/deployment/billing/polar) is a Next.js reference; see the [hosted deployment status](/docs/deployment#hosted-deployment-status). Real email delivery, refund
+processing and provider recovery require their own observed checks.
+
+See [Polar sandbox limitations](https://polar.sh/docs/integrate/sandbox),
+[webhook delivery](https://polar.sh/docs/integrate/webhooks/delivery) and
+[refunds](https://polar.sh/docs/features/refunds). For Stripe configuration,
+continue with [Payments](/docs/features/payments).

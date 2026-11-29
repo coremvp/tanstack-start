@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+
+.vercel
+.output
+.tanstack
+.source
+.cache
+node_modules
+tmp
+
+*.log
+*.tsbuildinfo

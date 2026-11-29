@@ -1,0 +1,243 @@
+---
+title: Payments
+description: Stripe and Polar lifetime and recurring billing.
+---
+
+import { Steps, Step } from "fumadocs-ui/components/steps";
+import { Callout } from "fumadocs-ui/components/callout";
+import { File, Folder, Files } from "fumadocs-ui/components/files";
+
+## Overview
+
+Stripe is the default provider. To use Polar for new lifetime and recurring
+purchases, follow [Polar Billing](/docs/features/polar). Existing billing
+relationships keep their own provider and management actions when the selector
+changes. The Stripe setup below remains available for Stripe checkout and
+retained Stripe webhooks and customer portals.
+
+Both providers support:
+
+- **Lifetime purchases** - One-time payment, permanent access
+- **Subscriptions** - Monthly/yearly recurring billing
+- **Customer portal** - Self-service subscription management
+
+## Architecture
+
+<Files>
+  <Folder name="src" defaultOpen>
+    <Folder name="services/billing" defaultOpen>
+      <File name="service.ts" />
+      <File name="checkout.ts" />
+      <File name="portal.ts" />
+      <File name="status.ts" />
+      <File name="webhook.ts" />
+    </Folder>
+    <Folder name="api" defaultOpen>
+      <File name="app.ts" />
+      <Folder name="routes">
+        <File name="billing.ts" />
+        <File name="webhooks.ts" />
+      </Folder>
+    </Folder>
+    <Folder name="routes/api">
+      <File name="$.ts" />
+    </Folder>
+    <Folder name="hooks/billing">
+      <File name="use-checkout.ts" />
+      <File name="use-user-status.ts" />
+    </Folder>
+  </Folder>
+</Files>
+
+## Payment Flow
+
+1. The user clicks **Buy** and the frontend calls `/api/billing/checkout`.
+2. The native Start catch-all passes the request to the Hono billing route.
+3. The billing service creates a checkout with the selected provider.
+4. The provider sends signed events to `/api/webhooks/stripe` or
+   `/api/webhooks/polar`.
+5. The webhook route verifies the raw body and the provider-specific service
+   processes the event and saves billing state. See [Polar Billing](/docs/features/polar)
+   for Polar purchase and subscription eligibility.
+
+## API Routes
+
+The browser sends a source offer to the same-origin route:
+
+```json
+{ "tierId": "tier-pro", "billingPeriod": "yearly" }
+```
+
+Use `tier-individual` or `tier-enterprise` without `billingPeriod` for lifetime
+checkout. The server selects the configured provider and validates its offer;
+recurring checkout requires a signed-in account. Legacy approved Stripe price
+inputs remain available only when Stripe is selected. See [API Routes](/docs/reference/api-routes#billing-routes)
+for request shapes and mutation requirements.
+
+Start in `src/api/routes/billing.ts` for validated checkout input. Lifetime
+checkout dispatch lives in `src/services/billing/polar.ts`, recurring dispatch
+in `src/services/billing/polar-subscriptions.ts`, and Stripe session creation
+in `src/services/billing/service.ts`. Extend those owners instead of recreating
+checkout from an example.
+
+## Webhook Handling
+
+The Hono route owns only raw ingress and the HTTP response. Signature
+verification happens before the existing webhook service processes or persists
+the event:
+
+Read `src/api/routes/webhooks.ts`: it forwards the exact raw Request body to
+Stripe signature verification or the bounded Polar verifier before service
+effects. Keep the existing route and provider-specific handlers together;
+never parse or rewrite a webhook before verification.
+
+
+## Customer Portal
+
+The billing page lists stored subscriptions and the provider's management
+actions. Send an owned `data.managementTargets` reference from
+`GET /api/user/status` to the portal route:
+
+```typescript
+const response = await fetch("/api/billing/portal", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ target: managementTarget.id }),
+});
+const result = await response.json();
+if (response.ok && result.url) window.location.href = result.url;
+```
+
+The server authenticates the account and resolves its provider customer. It
+uses the owned Stripe subscription's actual customer even when a later customer
+snapshot differs. Portal creation does not depend on the new-checkout selector,
+and the return path is fixed to `/dashboard/billing`.
+
+## Client-Side Usage
+
+Use the shipped hook with a source tier and recurring cadence:
+
+```tsx
+const checkout = useCheckoutMutation();
+
+<Button
+  onClick={async () => {
+    const result = await checkout.mutateAsync({
+      tierId: "tier-pro",
+      billingPeriod: "monthly",
+    });
+    if (result.checkoutUrl) window.location.href = result.checkoutUrl;
+    else if (result.errorRedirect) window.location.href = result.errorRedirect;
+  }}
+  disabled={checkout.isPending}
+>
+  Subscribe
+</Button>;
+```
+
+Import `useCheckoutMutation` from `@/hooks/billing`. Lifetime pricing uses the
+same hook with only its source `tierId`.
+
+## Stripe Setup
+
+To remove an unused integration, follow the framework-specific removal steps in [Use One Billing Provider](https://coremvp.com/en/docs/billing/use-one-provider). Changing the checkout provider alone preserves installed readers, portals and webhook handling for existing billing.
+
+<Steps>
+  <Step>
+    ### Create Products
+
+    In Stripe Dashboard, create products with one-time lifetime prices or
+    recurring monthly/yearly prices. The CLI fixture path below creates the
+    shipped example catalog.
+
+  </Step>
+  <Step>
+    ### Configure Webhook
+
+    Add `https://your-domain.com/api/webhooks/stripe` with these events:
+
+    - `product.created`, `product.updated`, `product.deleted`
+    - `price.created`, `price.updated`, `price.deleted`
+    - `checkout.session.completed`
+    - `invoice.paid`
+    - `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`
+
+  </Step>
+  <Step>
+    ### Add Keys
+
+    For local billing, add Stripe test keys to ignored `.env.local`. Start the
+    Stripe CLI listener, then copy its signing secret into the same file:
+
+    ```dotenv
+    STRIPE_SECRET_KEY=sk_test_...
+    STRIPE_WEBHOOK_SECRET=whsec_...
+    NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_test_...
+    ```
+
+    See the [hosted deployment status](/docs/deployment#hosted-deployment-status)
+    before following hosted setup. Use live keys only after the complete hosted
+    test path passes. Keep test products and cards separate from live keys.
+
+  </Step>
+</Steps>
+
+## Stripe Testing
+
+Use Stripe's test cards:
+
+| Card                  | Result       |
+| --------------------- | ------------ |
+| `4242 4242 4242 4242` | Success      |
+| `4000 0000 0000 0002` | Declined     |
+| `4000 0025 0000 3155` | Requires 3DS |
+
+Forward webhooks locally:
+
+```bash
+stripe login
+stripe listen --forward-to localhost:3000/api/webhooks/stripe
+```
+
+Copy the displayed `whsec_...` value to `STRIPE_WEBHOOK_SECRET` in ignored
+`.env.local`, keep the listener running, and restart `bun run dev` so the app
+loads it.
+
+From another terminal, create the test-mode catalogs you want to exercise:
+
+```bash
+stripe fixtures supabase/stripe/stripe-fixtures-lifetime.json
+stripe fixtures supabase/stripe/stripe-fixtures-subscription.json
+stripe products list --limit 5
+stripe prices list --limit 10
+```
+
+Set `NEXT_PUBLIC_STRIPE_MODE=test` and the public Product/Price inputs listed in
+[Environment Variables](/docs/reference/env-vars#stripe-catalog) in ignored
+`.env.local`, then restart the app. The IDs must belong to the same Stripe test
+account as `STRIPE_SECRET_KEY`. Checkout stays unavailable for any test Price ID
+you have not configured; the template supplies no fallback catalog.
+Keep displayed amounts and features in `src/config/pricing.config.ts` aligned
+with Stripe.
+
+For the lifetime guest journey, set `EMAIL_DELIVERY_MODE=test_capture` and a
+server-only `TEST_EMAIL_CAPTURE_TOKEN` in ignored `.env.local`, then restart the
+app. The generated Stripe test buyer needs no inbox. Configure the Stripe
+customer portal before running the suite.
+
+The lifetime suite checks signed-in and guest payment, password setup, stored
+lifetime access, Billing and the owned portal, protected HTML/Markdown, and
+signout denial.
+
+Then run the template-local browser proof:
+
+```bash
+./coremvp e2e billing:lifetime
+./coremvp e2e billing:subscription
+```
+
+## Related
+
+- [Authentication](/docs/features/authentication) - Connect users to purchases
+- [Content Gating](/docs/customization/gating) - Gate content by purchase
+- [Database](/docs/features/database) - Subscription data storage

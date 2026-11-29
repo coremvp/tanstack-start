@@ -1,0 +1,26 @@
+/* Only apply margin-top on smaller screens (e.g., below 768px) */
+@media (max-width: 639px) {
+  /* Set navbar height for TOC popover positioning */
+  :root {
+    --nd-tocnav: 3.5rem;
+  }
+}
+
+/* Larger screens (desktop) */
+@media (min-width: 640px) {
+  :root {
+    --fd-nav-height: 2.5rem;
+    --nd-tocnav: 3.5rem;
+  }
+}
+
+/* TOC (Table of Contents) positioning - target the fixed parent container with high specificity */
+.fixed.bottom-0.max-xl\:hidden {
+  padding-top: 3rem !important; /* Override pt-12 (48px) with 64px for navbar */
+}
+
+/* TOC Popover (mobile) - ensure it's visible below navbar and above content */
+#nd-tocnav {
+  z-index: 30 !important; /* Higher than navbar to ensure visibility */
+  top: var(--nd-tocnav) !important; /* Use custom TOC nav height instead of fd-nav-height */
+}

@@ -1,0 +1,29 @@
+---
+title: Organizations and team workspaces
+description: Shared Organizations with roles, invitations, membership changes, and server-enforced authorization.
+date: 2026-08-29
+pullRequest: https://github.com/coremvp/nextjs/pull/23
+relatedIssues: ["https://github.com/coremvp/nextjs/issues/22"]
+updated: 2026-10-14
+---
+
+The August release established shared Organizations so products could add team
+workspaces without designing membership and authorization from scratch.
+
+The capability includes one canonical owner plus `admin` and `member` roles,
+invitations with expiry and revocation, role changes, member removal, and
+server-enforced authorization on every Organization request.
+
+<figure>
+  <img
+    src="/updates/organizations-workspaces/organizations-90e3f0da.webp"
+    alt="Current CoreMVP for Next.js Organizations view showing members, roles, pending invitations, and invitation controls"
+    width={2025}
+    height={1332}
+  />
+  <figcaption>
+    Current Organizations view with membership, roles, pending invitations, and invitation controls inside the shared dashboard shell.
+  </figcaption>
+</figure>
+
+The current dashboard presents that capability inside the shared application shell shown above.

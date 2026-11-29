@@ -1,0 +1,41 @@
+---
+title: A dashboard you can actually build on
+description: A real application shell with account, billing, product pages, and role-aware organization states ready to extend.
+date: 2026-09-03
+pullRequest: https://github.com/coremvp/nextjs/pull/32
+relatedPullRequests: ["https://github.com/coremvp/nextjs/pull/27"]
+relatedIssues: ["https://github.com/coremvp/nextjs/issues/24","https://github.com/coremvp/nextjs/issues/25"]
+updated: 2026-10-14
+---
+
+Your dashboard should be something you build on, not something you delete before the real work starts.
+
+We rebuilt the template dashboard around one shared application shell. The public preview and authenticated dashboard now use the same navigation, page geometry, and product surfaces, while authenticated pages read the real account, billing, and organization state that the template owns.
+
+The shell includes Overview, Analytics, Activity, Records, Account, Billing, Settings, Onboarding, Organizations, and reusable loading, empty, unavailable, and error states. Sample charts and revenue data stay clearly labelled as sample data so you can connect them to your own product without mistaking them for persisted application state.
+
+<figure>
+  <img
+    src="/updates/customer-ready-dashboard/overview-592caad5.webp"
+    alt="Current CoreMVP for Next.js Overview showing Projects navigation, an Audience globe, and sample revenue reporting"
+    width={2025}
+    height={1332}
+  />
+  <figcaption>
+    Current dashboard Overview with an Audience globe and revenue reporting; account and access status follows below.
+  </figcaption>
+</figure>
+
+<figure>
+  <img
+    src="/updates/customer-ready-dashboard/analytics-9a3e723a.webp"
+    alt="Current CoreMVP for Next.js Analytics showing traffic performance, acquisition, top pages, and audience breakdowns"
+    width={2025}
+    height={1332}
+  />
+  <figcaption>
+    Current Analytics view with traffic, acquisition, top pages, and audience data clearly labelled as sample data.
+  </figcaption>
+</figure>
+
+You can explore the current shell in the [dashboard demo](https://nextjs.coremvp.com/demo/dashboard).

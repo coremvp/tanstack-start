@@ -1,0 +1,29 @@
+---
+title: "Projects inside Organizations"
+description: "Create, rename, archive, and restore Organization-owned Projects."
+date: 2026-09-21T13:40:10Z
+pullRequest: https://github.com/coremvp/nextjs/pull/42
+relatedPullRequests: ["https://github.com/coremvp/nextjs/pull/43"]
+updated: 2026-10-14
+---
+
+Every signed-in user starts with a private Personal Organization. Shared Organizations contain their own Projects: owners and admins can create, rename, archive, and restore them; members can view them. Project lists, selection, and pagination stay scoped to the selected Organization.
+
+<figure>
+  <img
+    src="/updates/organization-projects/projects-c0d9bf07.webp"
+    alt="Projects inside Northstar Labs with Organization selection, search, Active and Archived views, and sample project cards"
+    width={1367}
+    height={900}
+  />
+  <figcaption>
+    The public Projects preview with Organization selection, search, and Active
+    and Archived views. Project details and activity are sample data.
+  </figcaption>
+</figure>
+
+**Upgrade:** apply the Organization and Projects migrations. Supported earlier Organization data is retained; a conflicting custom `public.projects` table stops installation rather than being overwritten.
+
+Organization models, repositories, services, and routes now use the standard application directories. Update extension imports that used the previous Organization module locations.
+
+[Explore Projects](/demo/dashboard/projects).

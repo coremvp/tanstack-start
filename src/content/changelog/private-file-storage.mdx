@@ -1,0 +1,12 @@
+---
+title: "Private files and profile pictures"
+description: "Owner-restricted uploads and explicit profile-picture saving."
+date: 2026-10-13T04:42:48Z
+pullRequest: https://github.com/coremvp/nextjs/pull/50
+---
+
+Upload, read, and delete private PDF, PNG, and JPEG files up to 4 MiB. Account supports picture previews, replacement, removal, Save, and Reset; confirmed pictures also appear in the account menu.
+
+**Upgrade:** apply the new Supabase Storage migration before using the file APIs. Profile pictures support PNG and JPEG. Incompatible existing bucket settings stop the migration without changing stored objects. Hosted upload limits and picture caching still need deployment-specific verification.
+
+[Storage setup and usage](/docs/features/storage).

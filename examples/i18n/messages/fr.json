@@ -1,0 +1,127 @@
+{
+  "shell": {
+    "eyebrow": "Exemple d’internationalisation",
+    "title": "Un espace bilingue et autonome",
+    "description": "Explorez les mêmes modèles de produit en anglais et en français sans modifier les routes habituelles du modèle.",
+    "boundary": "Cet exemple isolé ne traduit ni l’application réelle, ni sa documentation, ni la facturation, ni les données client.",
+    "languageLabel": "Choisir la langue de la démonstration",
+    "navigationLabel": "Exemples d’internationalisation",
+    "navigation": {
+      "overview": "Vue d’ensemble",
+      "landing": "Accueil",
+      "pricing": "Tarifs",
+      "dashboard": "Tableau de bord",
+      "documentation": "Exemple de documentation"
+    }
+  },
+  "overview": {
+    "eyebrow": "Activez-le seulement si nécessaire",
+    "title": "Découvrez l’internationalisation avant de l’adopter",
+    "description": "Cet espace autonome présente une interface traduite, une mise en forme adaptée à la langue et une documentation propre à chaque langue, tandis que le reste du modèle demeure uniquement en anglais.",
+    "activeLocaleLabel": "Langue active",
+    "activeLocaleValue": "Français (France)",
+    "examplesTitle": "Quatre exemples concrets",
+    "examplesDescription": "Chaque exemple a été créé spécialement et utilise les fichiers de ce dossier. Il n’encapsule ni ne reproduit une page réelle du produit.",
+    "cards": {
+      "landing": {
+        "title": "Accueil",
+        "description": "Titres marketing, actions, éléments de confiance et fonctionnalités."
+      },
+      "pricing": {
+        "title": "Tarifs",
+        "description": "Offres traduites avec des valeurs fixes mises en forme selon la langue."
+      },
+      "dashboard": {
+        "title": "Tableau de bord",
+        "description": "Interface dense, dates, nombres et états entièrement traduits."
+      },
+      "documentation": {
+        "title": "Exemple de documentation",
+        "description": "De véritables sources MDX en anglais et en français, classées par langue."
+      }
+    }
+  },
+  "landing": {
+    "eyebrow": "Livrez le produit, pas la plomberie",
+    "title": "Une façon plus sereine de lancer votre prochain SaaS",
+    "description": "Partez d’une base pensée pour la production avec l’authentification, la facturation, les données applicatives et la documentation. Gardez une architecture compréhensible pendant la croissance de votre produit.",
+    "primaryAction": "Commencer à construire",
+    "secondaryAction": "Explorer l’architecture",
+    "trust": "Une base ciblée pour les fondateurs et les petites équipes produit",
+    "featuresTitle": "Chaque élément important possède un responsable clair",
+    "features": [
+      {
+        "title": "Un seul environnement web",
+        "description": "TanStack Start sert le produit et une API Hono de même origine."
+      },
+      {
+        "title": "Prêt pour les fournisseurs",
+        "description": "Les parcours Supabase et Stripe restent explicites et remplaçables."
+      },
+      {
+        "title": "Des preuves exécutables",
+        "description": "Des vérifications locales ciblées couvrent les parcours client essentiels."
+      }
+    ]
+  },
+  "pricing": {
+    "eyebrow": "Exemple de tarifs",
+    "title": "Des offres adaptées à votre progression",
+    "description": "Le montant et la devise ci-dessous sont des données d’exemple fixes. Seule leur présentation change selon la langue sélectionnée.",
+    "billingPeriod": "par mois",
+    "popular": "Le plus populaire",
+    "selectPlan": "Choisir l’offre {plan}",
+    "formatLabel": "Exemple de revenu annuel mis en forme selon la langue",
+    "plans": [
+      {
+        "name": "Démarrage",
+        "description": "Pour valider une idée de produit bien définie.",
+        "price": 29,
+        "features": ["Une application de production", "Parcours d’authentification essentiels", "Mises à jour communautaires"]
+      },
+      {
+        "name": "Croissance",
+        "description": "Pour les équipes qui livrent et apprennent chaque semaine.",
+        "price": 79,
+        "features": ["Tout le contenu de Démarrage", "Modèles de facturation", "Mises à jour prioritaires"]
+      },
+      {
+        "name": "Échelle",
+        "description": "Pour les produits établis avec des processus plus avancés.",
+        "price": 149,
+        "features": ["Tout le contenu de Croissance", "Exemples avancés", "Accompagnement architectural"]
+      }
+    ]
+  },
+  "dashboard": {
+    "eyebrow": "Exemple de tableau de bord",
+    "title": "Vue d’ensemble de l’espace de travail",
+    "description": "Une interface de pilotage traduite qui utilise uniquement des données d’exemple fixes.",
+    "periodLabel": "Période du rapport",
+    "periodValue": "30 derniers jours",
+    "metrics": {
+      "revenue": "Revenu",
+      "customers": "Clients actifs",
+      "conversion": "Taux de conversion"
+    },
+    "activityTitle": "Activité récente",
+    "activityDescription": "Événements d’exemple affichés dans la langue active.",
+    "table": {
+      "event": "Événement",
+      "status": "État",
+      "date": "Date",
+      "value": "Valeur"
+    },
+    "events": [
+      { "event": "Offre Croissance activée", "status": "Terminé", "value": 79 },
+      { "event": "Trois membres invités dans l’espace", "status": "En attente", "value": 3 },
+      { "event": "Rapport mensuel généré", "status": "Terminé", "value": 12840 }
+    ]
+  },
+  "documentation": {
+    "eyebrow": "Exemple de documentation",
+    "title": "Contenu MDX propre à chaque langue",
+    "description": "L’article ci-dessous est importé directement depuis le dossier de contenu français. Il reste séparé de la véritable collection de documentation du modèle.",
+    "sourceLabel": "Source : examples/i18n/content/fr/documentation.mdx"
+  }
+}

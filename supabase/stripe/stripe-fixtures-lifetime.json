@@ -1,0 +1,64 @@
+{
+  "_meta": {
+    "template_version": 0
+  },
+  "fixtures": [
+    {
+      "name": "prod_individual",
+      "path": "/v1/products",
+      "method": "post",
+      "params": {
+        "name": "Individual",
+        "description": "Complete access to all documentation, API references, and SDK examples. Perfect for individual developers and small projects.",
+        "metadata": {
+          "tier": "individual",
+          "access_level": "full"
+        }
+      }
+    },
+    {
+      "name": "price_individual",
+      "path": "/v1/prices",
+      "method": "post",
+      "params": {
+        "product": "${prod_individual:id}",
+        "currency": "usd",
+        "unit_amount": 29900,
+        "metadata": {
+          "tier": "individual",
+          "access_level": "full"
+        }
+      }
+    },
+    {
+      "name": "prod_enterprise",
+      "path": "/v1/products",
+      "method": "post",
+      "params": {
+        "name": "Enterprise",
+        "description": "Advanced features for teams and large-scale applications. Includes priority support, custom integrations, dedicated account manager, SLA guarantee, and advanced analytics.",
+        "metadata": {
+          "tier": "enterprise",
+          "access_level": "full",
+          "priority_support": "true"
+        }
+      }
+    },
+    {
+      "name": "price_enterprise",
+      "path": "/v1/prices",
+      "method": "post",
+      "params": {
+        "product": "${prod_enterprise:id}",
+        "currency": "usd",
+        "unit_amount": 79900,
+        "metadata": {
+          "tier": "enterprise",
+          "access_level": "full",
+          "priority_support": "true"
+        }
+      }
+    }
+  ]
+}
+

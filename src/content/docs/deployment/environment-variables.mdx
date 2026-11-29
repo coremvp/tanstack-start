@@ -1,0 +1,18 @@
+---
+title: Hosted Environment Variables
+description: Look up hosted settings in the coremvp.com deployment guide.
+---
+
+Every hosted setting, where it comes from and which page sets it is in
+[Environment variables](https://coremvp.com/en/docs/deployment/environment-variables) on coremvp.com.
+`.env.example` lists every name this app reads.
+
+## Shared environment example
+
+Use `.env.example` as the list of names, with values for your deployment, as
+described in [Environment variables](https://coremvp.com/en/docs/deployment/environment-variables).
+
+## Preview build behavior
+
+`NEXT_PUBLIC_*` values are built into the app, so any change to one needs a new
+build and deploy.

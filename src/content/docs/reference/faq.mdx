@@ -1,0 +1,255 @@
+---
+title: FAQ
+description: Frequently asked questions.
+---
+
+import { Accordion, Accordions } from "fumadocs-ui/components/accordion";
+
+## General
+
+<Accordions>
+  <Accordion title="What's included in the template?">
+    - TanStack Start UI with an embedded Hono API
+    - Supabase Auth and Postgres
+    - Drizzle models and repositories
+    - Stripe and Polar lifetime and subscription billing
+    - Fumadocs documentation, Blog, search, and Copy Markdown
+    - Template-local env, database, seed, and proof commands
+    - Docker deployment setup
+  </Accordion>
+
+  <Accordion title="What tech stack does this use?">
+
+| Layer    | Technology                      |
+| -------- | ------------------------------- |
+| Frontend | TanStack Start, React, Tailwind CSS    |
+| API      | Hono inside the TanStack Start runtime |
+| Database | PostgreSQL (Supabase)           |
+| Auth     | Supabase Auth                   |
+| Payments | Stripe and Polar                |
+| Docs     | Fumadocs, MDX                   |
+
+  </Accordion>
+
+  <Accordion title="Is this suitable for production?">
+    The experimental TanStack Start port includes Auth, billing, persistence, and deployment source. See the [hosted deployment status](/docs/deployment#hosted-deployment-status) before using the deployment recipes.
+  </Accordion>
+</Accordions>
+
+## Development
+
+<Accordions>
+  <Accordion title="How do I start the development server?">
+    ```bash interactive=true
+    bun run dev
+    ```
+
+    This starts the TanStack Start development server. Make sure Supabase is running first:
+
+    ```bash interactive=true
+    bunx supabase start
+    ```
+
+  </Accordion>
+
+  <Accordion title="How do I add a new documentation page?">
+    Create an MDX file in `src/content/docs/`:
+
+    ```mdx
+    ---
+    title: Page Title
+    description: Page description.
+    ---
+
+    Content here...
+    ```
+
+    Add it to the folder's `meta.json` to control sidebar ordering.
+
+  </Accordion>
+
+  <Accordion title="How do I add a new API endpoint?">
+    Start with the [validated route example](/docs/reference/api-routes#request-validation)
+    and add the endpoint to the Hono module that owns the domain. Validate input
+    before calling the service so invalid requests return `400`.
+
+    Keep business logic in a service under `src/services/`, then mount a new
+    domain module in `src/api/app.ts`. Existing domains should add their route to
+    the current module.
+
+  </Accordion>
+
+  <Accordion title="How do I add a database table?">
+    1. Create a new migration with `bunx supabase migration new <name>` and edit the generated SQL under `supabase/migrations/`.
+    2. Apply pending migrations with `bunx supabase migration up --local`.
+    3. Update the Drizzle model in `src/lib/db/models/` and regenerate Supabase types with `bunx supabase gen types typescript --local > src/types/db.ts`.
+    4. Add application-table queries in a repository under `src/lib/db/repositories/`; call them from a service that owns business rules and authorization.
+
+    Reset deletes local data. Use `bunx supabase db reset` only for an owned, disposable local database, never to apply a feature migration to data you need to retain. See [Database](/docs/features/database) for the existing data path.
+
+  </Accordion>
+</Accordions>
+
+## Payments
+
+<Accordions>
+  <Accordion title="How do I test payments?">
+    Use Stripe's test cards:
+    - `4242 4242 4242 4242` - Successful payment
+    - `4000 0000 0000 0002` - Declined
+
+    Forward webhooks locally:
+
+    ```bash interactive=true
+    stripe login
+    stripe listen --forward-to localhost:3000/api/webhooks/stripe
+    ```
+
+    Copy the listener's displayed signing secret to `STRIPE_WEBHOOK_SECRET` in ignored `.env.local`, then restart `bun run dev`.
+
+  </Accordion>
+
+  <Accordion title="How do I add a new product?">
+    1. Create product in Stripe Dashboard
+    2. Add price(s) to the product
+    3. Set the matching public Product/Price environment inputs from [Environment Variables](/docs/reference/env-vars#stripe-catalog), using test IDs for local/preview and live IDs for customer payments.
+    4. Keep plan copy and displayed amounts in `src/config/pricing.config.ts` aligned with Stripe; restart local dev or rebuild the deployment after changing catalog inputs.
+
+    The pricing page reads `src/config/pricing.config.ts`. Stripe webhooks sync the same products and prices into Supabase so checkout and access state can be verified against persisted catalog rows.
+
+  </Accordion>
+
+  <Accordion title="How do I switch from lifetime to subscriptions only?">
+    Update the pricing page to only show subscription products. The backend already supports both payment types.
+
+    Edit `src/config/pricing.config.ts` to configure which products appear.
+
+  </Accordion>
+</Accordions>
+
+## Deployment
+
+<Accordions>
+  <Accordion title="Where should I host this?">
+    See the [hosted deployment status](/docs/deployment#hosted-deployment-status) before using this guidance.
+
+    **Deployment guides:**
+    - **Vercel** - Managed deployment for the single TanStack Start application
+    - **Docker or VPS** - Advanced paths when you want to operate the runtime yourself
+
+    Review [Vercel Deployment](/docs/deployment/vercel). Use the Docker or VPS guides only when you want to own container operation, networking, TLS, updates, and recovery.
+
+  </Accordion>
+
+  <Accordion title="How do I deploy to production?">
+    See the [hosted deployment status](/docs/deployment#hosted-deployment-status) before using this guidance.
+
+    1. Set up production Supabase project
+    2. Configure Stripe test-mode objects and keys
+    3. Add the required environment values to Vercel or your Docker host
+    4. Deploy and prove Auth, checkout, webhooks, and access in test mode
+    5. Configure matching live Stripe objects and keys only after test mode passes
+    6. Deploy again before serving customers
+
+    See [Deployment](/docs/deployment) for step-by-step guides.
+
+  </Accordion>
+
+  <Accordion title="What about the database?">
+    See the [hosted deployment status](/docs/deployment#hosted-deployment-status) before using this guidance.
+
+    Supabase hosts the database. For production:
+    1. Create a Supabase project at supabase.com
+    2. Run `bunx supabase login`, `bunx supabase link --project-ref <project-ref>`, and `bunx supabase db push` from the template root
+    3. Put the hosted `DATABASE_URL` from the selected project in ignored `.env`
+    4. Save the hosted Supabase values in the deployment environment
+  </Accordion>
+</Accordions>
+
+## Customization
+
+<Accordions>
+  <Accordion title="How do I change the theme?">
+    Edit CSS variables in `src/styles/globals.css`.
+
+    See [Theming](/docs/customization/theming) for details on colors, fonts, and dark mode.
+
+  </Accordion>
+
+  <Accordion title="How do I remove features I don't need?">
+    Each feature is modular:
+
+    - Remove the domain endpoints from `src/api/routes/`
+    - Remove the corresponding pages from `src/routes/`
+    - Remove unused services from `src/services/`
+    - Remove unused dependencies from `package.json`
+
+  </Accordion>
+
+  <Accordion title="How do I add OAuth providers?">
+    See the [hosted deployment status](/docs/deployment#hosted-deployment-status) before using this guidance.
+
+    1. Enable provider in Supabase Dashboard (Authentication > Providers)
+    2. Configure OAuth app credentials in Google or GitHub
+    3. Add `https://<project-ref>.supabase.co/auth/v1/callback` to the OAuth provider's allowed redirects
+    4. Open [Supabase URL Configuration](https://supabase.com/dashboard/project/_/auth/url-configuration), set **Site URL** to `https://<your-domain>`, add `https://<your-domain>/auth/callback` and `https://<your-domain>/auth/reset-password` to **Redirect URLs**, and save.
+    5. In the Supabase project's **Auth settings**, set the hosted minimum password length to `8`.
+  </Accordion>
+</Accordions>
+
+## Troubleshooting
+
+<Accordions>
+  <Accordion title="The app won't start">
+    Check if another process is using port 3000:
+
+    ```bash interactive=true
+    lsof -i :3000
+    ```
+
+    Kill it or use a different port:
+
+    ```bash interactive=true
+    bun run dev -- --port 3001
+    ```
+
+  </Accordion>
+
+  <Accordion title="Database connection failed">
+    Ensure Supabase is running:
+
+    ```bash interactive=true
+    bunx supabase status
+    ```
+
+    If not running:
+
+    ```bash interactive=true
+    bunx supabase start
+    ```
+
+  </Accordion>
+
+  <Accordion title="Stripe webhooks aren't working">
+    1. Ensure you're forwarding webhooks:
+
+    ```bash interactive=true
+    stripe listen --forward-to localhost:3000/api/webhooks/stripe
+    ```
+
+    2. Copy the displayed signing secret to `STRIPE_WEBHOOK_SECRET` in ignored `.env.local`, then restart `bun run dev`
+
+    3. Verify the webhook endpoint is accessible
+
+  </Accordion>
+
+  <Accordion title="Build is failing">
+    Install the locked dependencies and run the production build:
+
+    ```bash interactive=true
+    bun install
+    bun run build
+    ```
+
+  </Accordion>
+</Accordions>

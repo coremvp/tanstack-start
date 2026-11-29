@@ -1,0 +1,25 @@
+---
+title: Deployment
+description: Deploy the TanStack Start app on Vercel or Cloudflare Workers with the coremvp.com deployment guide, or use the self-hosted recipes.
+---
+
+The full deployment guide lives at [coremvp.com/en/docs/deployment](https://coremvp.com/en/docs/deployment).
+It puts your app live first, then adds the database, releases on every merge to
+`main`, email, billing, sign-in and your domain, one page at a time.
+
+Every merge to `main` deploys through your host's own Git connection (Vercel,
+or Cloudflare Workers Builds) and applies migrations through Supabase's GitHub
+integration. The guide's Ship on merge page turns them on.
+
+## Hosted deployment status
+
+What has been verified on Vercel and on Cloudflare Workers is in the
+[TanStack Start deployment status](https://coremvp.com/en/docs/deployment#tanstack-start-deployment-status).
+
+## Guides
+
+- [Deploy to Vercel](https://coremvp.com/en/docs/deployment/vercel)
+- [Deploy to Cloudflare](https://coremvp.com/en/docs/deployment/cloudflare)
+- [Environment variables](https://coremvp.com/en/docs/deployment/environment-variables)
+- [Docker](/docs/deployment/docker) and [VPS](/docs/deployment/vps): self-host
+  recipes, not covered by the coremvp.com deployment guide.

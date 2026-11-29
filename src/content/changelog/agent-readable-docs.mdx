@@ -1,0 +1,20 @@
+---
+title: Agent-readable Docs
+description: Source-backed Markdown and llms.txt make the included documentation easier for people and coding tools to consume.
+date: 2026-08-27
+pullRequest: https://github.com/coremvp/nextjs/pull/20
+openFollowUpIssues: ["https://github.com/coremvp/nextjs/issues/33"]
+---
+
+The same documentation should work for a person in the browser and for the coding tools helping them build.
+
+Public template Docs can now be consumed as source-backed Markdown, with a curated `llms.txt` discovery map alongside the rendered experience. The machine-readable routes derive from the same content source instead of creating a second copy of the documentation.
+
+```mermaid
+flowchart LR
+  A["One Docs source"] --> B["Rendered HTML"]
+  A --> C["Markdown"]
+  A --> D["llms.txt"]
+```
+
+Access boundaries still apply where content is gated. This release is about documentation interoperability; it does not include an AI chat or RAG application.

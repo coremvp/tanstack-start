@@ -1,0 +1,12 @@
+---
+title: "Supabase publishable and secret keys"
+description: "The application uses the current public and server-only key names."
+date: 2026-09-10T11:13:17Z
+pullRequest: https://github.com/coremvp/nextjs/pull/36
+---
+
+Supabase configuration now uses `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and server-only `SUPABASE_SECRET_KEY`. The client, SSR integration, CLI, and Node requirements were updated together.
+
+**Upgrade:** rename the earlier environment variables in every local and hosted consumer; there is no legacy-name fallback. Keep both provider key generations active until your consumers have migrated. Use Node.js 22 or later.
+
+[Configuration reference](/docs/getting-started/configuration).

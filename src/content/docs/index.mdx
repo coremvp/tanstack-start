@@ -1,0 +1,80 @@
+---
+title: Documentation
+description: Run, configure, and deploy the standalone TanStack Start template with Supabase Auth, Postgres, Stripe and Polar billing, and template-local tooling.
+---
+
+import { Cards, Card } from "fumadocs-ui/components/card";
+
+## Start with the working template
+
+This documentation is for the standalone CoreMVP TanStack Start template. It keeps the
+UI, an embedded Hono API, server-only services, and customer-facing pages in
+one deployable application.
+
+Supabase Auth and Postgres, Drizzle repositories, Stripe and Polar lifetime and
+subscription billing, Docs, Blog, and the template-local `./coremvp` tooling are
+already wired. Start by running the app locally, then configure the providers
+your product needs. See the [hosted deployment status](/docs/deployment#hosted-deployment-status).
+
+## Fastest path
+
+<Cards>
+  <Card
+    title="Run locally"
+    href="/docs/getting-started"
+    description="Install the template, start local Supabase, sync env, and open the app."
+  />
+  <Card
+    title="Configure the app"
+    href="/docs/getting-started/configuration"
+    description="Find the app, Supabase, database, billing, email, and test settings."
+  />
+  <Card
+    title="Deploy to Vercel"
+    href="/docs/deployment/vercel"
+    description="Read the hosted deployment guidance and status."
+  />
+</Cards>
+
+## What is already wired
+
+- **Authentication** — Supabase Auth sessions, email and password flows, and configurable OAuth providers.
+- **Billing** — Stripe and Polar checkout for lifetime and subscription products, webhook handling, and persisted access state.
+- **Application data** — Supabase Postgres with Drizzle models, repositories, and server-only services.
+- **Product surfaces** — Landing, pricing, sign-in, sign-up, dashboard, Docs, and Blog routes ready to customize.
+- **Template tooling** — `./coremvp` commands for env sync, database checks, repair seeds, and focused proof. Provider CLIs own provider projects and deployments.
+
+## Read with AI
+
+Give your assistant `/docs/llm.txt` and tell it your goal and what already
+works. The [Guide for coding agents](/docs/llm) contains the full reading
+instructions and links to the setup paths. If the assistant cannot fetch the
+site, share the guide or the page you're discussing with **Copy Markdown**.
+
+## Choose your next task
+
+<Cards>
+  <Card
+    title="Authentication"
+    href="/docs/features/authentication"
+    description="Understand sessions, protected routes, and OAuth configuration."
+  />
+  <Card
+    title="Payments"
+    href="/docs/features/payments"
+    description="Configure lifetime and subscription billing with Stripe or Polar."
+  />
+  <Card
+    title="Project structure"
+    href="/docs/getting-started/project-structure"
+    description="See where browser, server, provider, and persistence work belongs."
+  />
+  <Card
+    title="Reference"
+    href="/docs/reference"
+    description="Find environment variables, API routes, troubleshooting, and the FAQ."
+  />
+</Cards>
+
+If the local app does not start, check the [FAQ](/docs/reference/faq) or review
+the [environment variable reference](/docs/reference/env-vars).

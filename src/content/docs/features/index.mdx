@@ -1,0 +1,56 @@
+---
+title: Features
+description: Explore the authentication, billing, private files, database, email, and content flows included in the standalone template.
+---
+
+import { Cards, Card } from "fumadocs-ui/components/card";
+
+## Build on the included product flows
+
+The template starts with the product paths that usually require the most
+cross-provider setup. Each feature stays inside the same TanStack Start application:
+browser code calls the same-origin Hono API, server-only services make trusted
+decisions, and repositories or providers own the final state.
+
+<Cards>
+  <Card
+    title="Authentication"
+    href="/docs/features/authentication"
+    description="Supabase Auth sessions, email and password flows, OAuth, and protected routes."
+  />
+  <Card
+    title="Payments"
+    href="/docs/features/payments"
+    description="Stripe lifetime purchases, subscriptions, webhooks, and the customer portal."
+  />
+  <Card
+    title="Database"
+    href="/docs/features/database"
+    description="Supabase Postgres with Drizzle models and repository-owned queries."
+  />
+  <Card
+    title="Private files and account pictures"
+    href="/docs/features/storage"
+    description="Owner-only PDF, PNG, and JPEG uploads, plus pictures in Account and the account menu."
+  />
+  <Card
+    title="Email"
+    href="/docs/features/email"
+    description="Supabase Auth emails with an optional Resend path for product email."
+  />
+  <Card
+    title="Documentation"
+    href="/docs/features/documentation"
+    description="Fumadocs pages, source-backed search, Blog content, and Copy Markdown."
+  />
+</Cards>
+
+## Keep trusted work on the server
+
+The browser should call the template's `/api/*` routes. Hono handles the HTTP
+request and calls server-only services; repositories and provider clients then
+read or write the final state. This keeps database credentials, Stripe secrets,
+and privileged Supabase access out of browser bundles.
+
+Use [Project Structure](/docs/getting-started/project-structure) for the file
+map, or choose a feature above for its setup and extension points.

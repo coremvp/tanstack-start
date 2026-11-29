@@ -1,0 +1,15 @@
+{
+  "title": "Features",
+  "pages": [
+    "harness",
+    "marketing",
+    "authentication",
+    "payments",
+    "test-billing-demo",
+    "polar",
+    "database",
+    "storage",
+    "email",
+    "documentation"
+  ]
+}

@@ -1,0 +1,406 @@
+/* Every card uses one 12-second timeline, including its reset and settled hold. */
+.bento [class] {
+  animation-delay: var(--motion-delay, 0s);
+}
+
+.authEmail {
+  animation: email 12s steps(15, end) infinite;
+}
+.authPassword {
+  animation: password 12s steps(10, end) infinite;
+}
+.actionPress {
+  animation: press 12s ease-in-out infinite;
+}
+.actionArrow {
+  animation: beforeAction 12s ease-in-out infinite;
+}
+.actionBusy {
+  animation: busy 12s ease-in-out infinite;
+}
+.actionDone {
+  animation: afterAction 12s ease-in-out infinite;
+}
+.authSuccess {
+  animation: signedIn 12s ease-in-out infinite;
+}
+.authWelcome {
+  animation: welcome 12s ease-in-out infinite;
+}
+.billingPending {
+  animation: pending 12s ease-in-out infinite;
+}
+.billingVerified {
+  animation: verified 12s ease-in-out infinite;
+}
+.paymentStep {
+  animation: payment 12s ease-in-out infinite;
+}
+.webhookStep {
+  animation: webhook 12s ease-in-out infinite;
+}
+.accessStep {
+  animation: access 12s ease-in-out infinite;
+}
+.buildFirst {
+  animation: buildFirst 12s ease-in-out infinite;
+}
+.buildSecond {
+  animation: buildSecond 12s ease-in-out infinite;
+}
+.buildThird {
+  animation: buildThird 12s ease-in-out infinite;
+}
+.deployCommand {
+  animation: deploy 12s ease-in-out infinite;
+}
+.deployReady {
+  animation: ready 12s ease-in-out infinite;
+}
+.docCommand {
+  animation: command 12s steps(11, end) infinite;
+}
+.docFirst {
+  animation: docFirst 12s ease-in-out infinite;
+}
+.docSecond {
+  animation: docSecond 12s ease-in-out infinite;
+}
+.cursor {
+  animation: cursor 1.2s step-end infinite;
+}
+.searchQuery {
+  animation: query 12s steps(18, end) infinite;
+}
+.searchResult {
+  animation: result 12s ease-in-out infinite;
+}
+.metadata {
+  animation: metadata 12s ease-in-out infinite;
+}
+.openGraph {
+  animation: openGraph 12s ease-in-out infinite;
+}
+.sitemap {
+  animation: sitemap 12s ease-in-out infinite;
+}
+
+.bento[data-paused="true"] * {
+  animation-play-state: paused;
+}
+
+@keyframes email {
+  0%,
+  5%,
+  100% {
+    clip-path: inset(0 100% 0 0);
+  }
+  20%,
+  96% {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes password {
+  0%,
+  20%,
+  100% {
+    clip-path: inset(0 100% 0 0);
+  }
+  28%,
+  96% {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes press {
+  0%,
+  28%,
+  33%,
+  100% {
+    transform: scale(1);
+  }
+  30% {
+    transform: scale(0.98);
+  }
+}
+@keyframes beforeAction {
+  0%,
+  28%,
+  100% {
+    opacity: 1;
+  }
+  30%,
+  96% {
+    opacity: 0;
+  }
+}
+@keyframes busy {
+  0%,
+  31%,
+  42%,
+  100% {
+    opacity: 0;
+  }
+  33%,
+  40% {
+    opacity: 1;
+  }
+}
+@keyframes afterAction {
+  0%,
+  43%,
+  96%,
+  100% {
+    opacity: 0;
+  }
+  45%,
+  92% {
+    opacity: 1;
+  }
+}
+@keyframes signedIn {
+  0%,
+  50%,
+  94%,
+  100% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  54%,
+  90% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes welcome {
+  0%,
+  46%,
+  100% {
+    opacity: 1;
+  }
+  48%,
+  96% {
+    opacity: 0;
+  }
+}
+@keyframes pending {
+  0%,
+  42%,
+  100% {
+    opacity: 1;
+  }
+  44%,
+  96% {
+    opacity: 0;
+  }
+}
+@keyframes verified {
+  0%,
+  45%,
+  94%,
+  100% {
+    opacity: 0;
+  }
+  48%,
+  90% {
+    opacity: 1;
+  }
+}
+@keyframes payment {
+  0%,
+  47%,
+  96%,
+  100% {
+    color: #9ca3af;
+  }
+  50%,
+  92% {
+    color: #047857;
+  }
+}
+@keyframes webhook {
+  0%,
+  55%,
+  96%,
+  100% {
+    color: #9ca3af;
+  }
+  58%,
+  92% {
+    color: #047857;
+  }
+}
+@keyframes access {
+  0%,
+  63%,
+  96%,
+  100% {
+    color: #9ca3af;
+  }
+  66%,
+  92% {
+    color: #047857;
+  }
+}
+@keyframes buildFirst {
+  0%,
+  10%,
+  100% {
+    opacity: 0;
+  }
+  14%,
+  96% {
+    opacity: 1;
+  }
+}
+@keyframes buildSecond {
+  0%,
+  20%,
+  100% {
+    opacity: 0;
+  }
+  24%,
+  96% {
+    opacity: 1;
+  }
+}
+@keyframes buildThird {
+  0%,
+  30%,
+  100% {
+    opacity: 0;
+  }
+  34%,
+  96% {
+    opacity: 1;
+  }
+}
+@keyframes deploy {
+  0%,
+  43%,
+  100% {
+    opacity: 0;
+  }
+  47%,
+  96% {
+    opacity: 1;
+  }
+}
+@keyframes ready {
+  0%,
+  63%,
+  94%,
+  100% {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  67%,
+  90% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes command {
+  0%,
+  6%,
+  100% {
+    clip-path: inset(0 100% 0 0);
+  }
+  25%,
+  96% {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes docFirst {
+  0%,
+  30%,
+  100% {
+    opacity: 0;
+  }
+  36%,
+  96% {
+    opacity: 1;
+  }
+}
+@keyframes docSecond {
+  0%,
+  40%,
+  100% {
+    opacity: 0;
+  }
+  46%,
+  96% {
+    opacity: 1;
+  }
+}
+@keyframes cursor {
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes query {
+  0%,
+  5%,
+  100% {
+    clip-path: inset(0 100% 0 0);
+  }
+  28%,
+  96% {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes result {
+  0%,
+  32%,
+  96%,
+  100% {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  38%,
+  92% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes metadata {
+  0%,
+  43%,
+  96%,
+  100% {
+    opacity: 0;
+  }
+  47%,
+  92% {
+    opacity: 1;
+  }
+}
+@keyframes openGraph {
+  0%,
+  50%,
+  96%,
+  100% {
+    opacity: 0;
+  }
+  54%,
+  92% {
+    opacity: 1;
+  }
+}
+@keyframes sitemap {
+  0%,
+  57%,
+  96%,
+  100% {
+    opacity: 0;
+  }
+  61%,
+  92% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bento * {
+    animation: none;
+  }
+}

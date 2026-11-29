@@ -1,0 +1,22 @@
+---
+title: Simpler setup with Supabase and Vercel
+description: Provider-owned setup stays in Supabase, Vercel, and Stripe while CoreMVP keeps the checks that prove your app is wired correctly.
+date: 2026-08-28
+pullRequest: https://github.com/coremvp/nextjs/pull/21
+relatedPullRequests: ["https://github.com/coremvp/nextjs/pull/28","https://github.com/coremvp/nextjs/pull/29"]
+relatedIssues: ["https://github.com/coremvp/nextjs/issues/26"]
+---
+
+Setup is easier to reason about when each tool owns the state it actually controls.
+
+Supabase, Vercel, and Stripe now stay responsible for their own accounts, projects, environment values, and deployment actions. CoreMVP keeps the application-owned verification commands that tell you whether the template is connected correctly.
+
+```mermaid
+flowchart LR
+  A["Supabase"] --> D["Your Next.js app"]
+  B["Stripe"] --> D
+  C["Vercel"] --> D
+  D --> E["CoreMVP verification"]
+```
+
+Later command refinements made the local-versus-production boundary clearer, but they do not change this release date: the provider-native setup direction shipped here.

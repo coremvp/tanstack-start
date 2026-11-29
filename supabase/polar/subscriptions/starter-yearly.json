@@ -1,0 +1,12 @@
+{
+  "name": "Starter yearly",
+  "recurring_interval": "year",
+  "recurring_interval_count": 1,
+  "prices": [
+    {
+      "amount_type": "fixed",
+      "price_currency": "usd",
+      "price_amount": 15000
+    }
+  ]
+}

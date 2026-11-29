@@ -1,0 +1,169 @@
+---
+title: Documentation Features
+description: Fumadocs-powered documentation with source-backed search, Markdown, and content gating.
+---
+
+import { Callout } from "fumadocs-ui/components/callout";
+
+## Overview
+
+Documentation is powered by [Fumadocs](https://fumadocs.vercel.app) with:
+
+- MDX content with components
+- Full-text search (Orama)
+- Source-backed Copy Markdown
+- Content gating for restricted docs
+
+## Content Structure
+
+```
+src/content/
+├── docs/
+│   ├── index.mdx
+│   ├── meta.json
+│   ├── getting-started/
+│   │   ├── index.mdx
+│   │   └── meta.json
+│   └── features/
+│       └── ...
+└── blogs/
+    └── ...
+```
+
+## Writing Pages
+
+### Frontmatter
+
+```mdx
+---
+title: Page Title
+description: Brief description for SEO.
+---
+
+Your content here...
+```
+
+### Navigation
+
+Control page order in `meta.json`:
+
+```json
+{
+  "title": "Section Name",
+  "pages": ["index", "installation", "configuration"]
+}
+```
+
+## MDX Components
+
+### Callouts
+
+```mdx
+import { Callout } from "fumadocs-ui/components/callout";
+
+<Callout type="info">Helpful information here.</Callout>
+
+<Callout type="warn">Warning message.</Callout>
+```
+
+### Cards
+
+```mdx
+import { Cards, Card } from "fumadocs-ui/components/card";
+
+<Cards>
+  <Card title="Title" href="/path" description="Description" />
+</Cards>
+```
+
+### Steps
+
+```mdx
+import { Steps, Step } from "fumadocs-ui/components/steps";
+
+<Steps>
+<Step>
+### Step One
+Content for step one.
+</Step>
+
+<Step>
+### Step Two
+Content for step two.
+</Step>
+</Steps>
+```
+
+### Code Blocks
+
+````mdx
+```typescript title="example.ts"
+const hello = "world";
+```
+````
+
+With line highlighting:
+
+````mdx
+```typescript {2-3}
+const a = 1;
+const b = 2; // highlighted
+const c = 3; // highlighted
+```
+````
+
+## Search
+
+Search is powered by Orama and works automatically.
+
+### API Endpoint
+
+```typescript title="src/api/app.ts"
+apiApp.get("/search", async (c) => {
+  const response = await search.GET(c.req.raw);
+
+  if (!response.ok) {
+    return response;
+  }
+
+  const results = await response.json();
+  return Response.json(omitGatedSearchResults(results, gatedPageUrls), {
+    status: response.status,
+  });
+});
+```
+
+## Content Gating
+
+Gate restricted content behind purchases:
+
+```mdx title="src/content/docs/restricted-guide.mdx"
+---
+title: Restricted guide
+description: A guide for readers with access.
+gated: true
+---
+```
+
+Users without stored billing access see a paywall. To gate a whole folder,
+add slug segments to the implemented `gatedPaths` list. See
+[Content Gating](/docs/customization/gating) for both patterns.
+
+## Building
+
+Generate static docs:
+
+```bash
+bun run build
+```
+
+The build process:
+
+1. Compiles MDX to React
+2. Generates search index
+3. Creates static pages
+
+## Related
+
+- [Content Gating](/docs/customization/gating) - Restricted content setup
+- [Project Structure](/docs/getting-started/project-structure) - Content location

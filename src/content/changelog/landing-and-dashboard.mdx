@@ -1,0 +1,36 @@
+---
+title: "A refreshed landing page and dashboard"
+description: "A shared product preview, compact navigation, and consistent application surfaces."
+date: 2026-10-07T13:39:55Z
+pullRequest: https://github.com/coremvp/nextjs/pull/44
+relatedPullRequests: ["https://github.com/coremvp/nextjs/pull/45"]
+updated: 2026-10-14
+---
+
+The landing page now presents the application through an interactive Projects preview, product navigation, and an expanded feature grid. Blog, Docs, auth, pricing, and dashboard layouts share the updated design.
+
+<figure>
+  <img
+    src="/updates/landing-and-dashboard/landing-3c616132.webp"
+    alt="Landing page with the interactive Projects preview inside the application shell"
+    width={1440}
+    height={900}
+  />
+  <figcaption>The landing page opens with an interactive Projects preview using sample data.</figcaption>
+</figure>
+
+Overview includes an interactive Audience globe with a readable fallback when WebGL is unavailable. Sample reports stay labelled as illustrative, and public demo mutations stay disabled.
+
+<figure>
+  <img
+    src="/updates/customer-ready-dashboard/overview-592caad5.webp"
+    alt="Dashboard Overview with the Audience globe, country breakdown, and sample revenue reporting"
+    width={2025}
+    height={1332}
+  />
+  <figcaption>The Overview includes an Audience globe and country breakdown, followed by sample revenue reporting.</figcaption>
+</figure>
+
+Reporting date labels render consistently between server and browser. Local and hosted Auth and billing checks share helpers and follow the current password-setup route.
+
+[Explore the dashboard](/demo/dashboard).

@@ -1,0 +1,481 @@
+---
+title: API Routes
+description: Embedded Hono API endpoint reference.
+---
+
+import { Accordion, Accordions } from "fumadocs-ui/components/accordion";
+
+## Overview
+
+Hono is the canonical API router inside the TanStack Start application. The single
+`src/routes/api/$.ts` adapter mounts `src/api/app.ts`; domain
+handlers under `src/api/routes/` call server-only services for business logic.
+
+## Request validation
+
+Normal endpoints validate JSON, route parameters, and consumed query values at
+Hono before calling a service. Malformed JSON and invalid fields return `400`:
+
+```json
+{ "ok": false, "error": "invalid_request", "message": "Invalid request." }
+```
+
+Use Zod schemas with `validateJson`, `validateParam`, or `validateQuery` from
+`@/api/validation`. Read the inferred value with `c.req.valid(...)`:
+
+```typescript title="src/api/routes/example.ts"
+import { Hono } from "hono";
+import { z } from "zod";
+import { validateJson } from "@/api/validation";
+import { processData } from "@/services/example/service";
+
+const schema = z.object({ name: z.string().trim().min(1).max(80) });
+export const exampleRoutes = new Hono().post(
+  "/",
+  validateJson(schema),
+  async (c) => {
+    const input = c.req.valid("json");
+    const result = await processData(input);
+    return c.json(result, 201);
+  },
+);
+```
+
+Keep authentication, authorization, and business behavior in the service. Add
+the existing same-origin mutation guard for cookie-authenticated writes.
+The private-file upload routes are the multipart exception: `POST /api/files`
+and `POST /api/files/avatar` accept exactly one `file` field. Other JSON
+mutation routes retain their JSON-only guards.
+Auth email values are trimmed; passwords remain exactly as entered. Signup
+password strength and credential acceptance remain Auth service/provider
+responsibilities. No input validator runs ahead of Stripe webhook signature
+verification: that endpoint reads the original raw body.
+
+## Base URL
+
+- **Development**: `http://localhost:3000/api`
+- **Production**: `https://yourdomain.com/api`
+
+## Private files
+
+`/api/files` uploads personal files, while `/api/files/:fileKey` reads or
+removes them. `/api/files/avatar` uploads, replaces, reads, or removes the
+authenticated user's picture. These routes use the caller's Supabase session
+and return private, uncached reads. See [Storage setup and endpoint reference](/docs/features/storage#use-personal-files)
+for methods, response statuses, multipart examples, and limits.
+
+## Authentication Routes
+
+<Accordions>
+<Accordion title="POST /api/auth/sign-up">
+Create a new user account.
+
+Password values are sent to Supabase exactly as supplied. The route trims the
+email address but does not trim or otherwise normalize the password.
+
+**Request:**
+
+```json
+{
+  "email": "user@example.com",
+  "password": "password123"
+}
+```
+
+**Response when Supabase creates a session immediately:**
+
+```json
+{
+  "ok": true,
+  "redirectPath": "/pricing?status=Success!&status_description=You%20are%20now%20signed%20in."
+}
+```
+
+When email confirmation is required, the successful response instead redirects
+to
+`/?status=Success!&status_description=Please%20check%20your%20email%20for%20a%20confirmation%20link.%20You%20may%20now%20close%20this%20tab.`
+so the customer can check their email before signing in.
+
+**Errors:**
+
+- `400` - Invalid email or password
+- `400` - Account already exists
+
+</Accordion>
+
+<Accordion title="POST /api/auth/sign-in/password">
+Sign in with email and password.
+
+Password values are sent to Supabase exactly as supplied. The route trims the
+email address but does not trim or otherwise normalize the password.
+
+**Request:**
+
+```json
+{
+  "email": "user@example.com",
+  "password": "password123"
+}
+```
+
+**Response:**
+
+```json
+{
+  "ok": true,
+  "redirectPath": "/dashboard?status=Success!&status_description=You%20are%20now%20signed%20in."
+}
+```
+
+</Accordion>
+
+<Accordion title="POST /api/auth/sign-in/email">
+Sign in with magic link (OTP).
+
+**Request:**
+
+```json
+{
+  "email": "user@example.com"
+}
+```
+
+**Response:**
+
+```json
+{
+  "ok": true,
+  "redirectPath": "/signin"
+}
+```
+
+Sends magic link to email.
+
+</Accordion>
+
+<Accordion title="POST /api/auth/sign-out">
+Sign out the current user.
+
+**Request:** Empty body
+
+**Response:**
+
+```json
+{
+  "ok": true,
+  "redirectPath": "/signin"
+}
+```
+
+The legacy `POST /api/auth/signout` path remains an alias for this endpoint.
+
+</Accordion>
+
+<Accordion title="POST /api/auth/oauth">
+Initiate OAuth sign in.
+
+**Request:**
+
+```json
+{
+  "provider": "google"
+}
+```
+
+**Response:**
+
+```json
+{
+  "ok": true,
+  "redirectUrl": "https://..."
+}
+```
+
+Supported providers: `google`, `github`
+
+</Accordion>
+
+<Accordion title="POST /api/auth/email/update">
+Update user email (requires session).
+
+**Request:**
+
+```json
+{
+  "email": "newemail@example.com"
+}
+```
+
+**Response:**
+
+```json
+{
+  "ok": true,
+  "redirectPath": "/dashboard/account"
+}
+```
+
+Sends confirmation to both old and new email.
+
+</Accordion>
+
+<Accordion title="POST /api/auth/name/update">
+Update user display name (requires session).
+
+**Request:**
+
+```json
+{
+  "fullName": "John Doe"
+}
+```
+
+**Response:**
+
+```json
+{
+  "ok": true,
+  "redirectPath": "/dashboard/account"
+}
+```
+
+</Accordion>
+</Accordions>
+
+## Billing Routes
+
+<Accordions>
+<Accordion title="POST /api/billing/checkout">
+Create lifetime or recurring checkout with the server-selected provider. Send a source tier
+ID; the browser cannot select a provider, product, amount or buyer. Browser
+requests must use the configured app origin and JSON. Non-browser callers must
+send a matching `Origin` header.
+
+**Request:**
+
+```json
+{
+  "tierId": "tier-individual"
+}
+```
+
+**Response:**
+
+```json
+{
+  "sessionId": "cs_xxx",
+  "checkoutUrl": "https://checkout.stripe.com/..."
+}
+```
+
+For a subscription, send a supported recurring tier and cadence:
+
+```json
+{ "tierId": "tier-pro", "billingPeriod": "monthly" }
+```
+
+Recurring tiers are `tier-starter`, `tier-pro` and `tier-business`; cadence is
+`monthly` or `yearly`. Recurring checkout requires a signed-in, non-anonymous
+account. Navigate to the returned `checkoutUrl`. The server selects Stripe by
+default or Polar when configured. No provider fallback occurs. Legacy approved
+Stripe `priceId` inputs remain accepted only when Stripe is selected, with their
+existing optional `redirectPath` and `e2eRunId` inputs.
+
+</Accordion>
+
+<Accordion title="POST /api/billing/portal">
+Create a portal session for an authenticated, owned billing relationship. Use a
+`target` returned by `/api/user/status` in `data.managementTargets`.
+
+**Request:**
+
+```json
+{
+  "target": "stripe:subscription:sub_xxx"
+}
+```
+
+**Response:**
+
+```json
+{
+  "url": "https://billing.stripe.com/..."
+}
+```
+
+Targets can identify an owned Stripe subscription, the retained Stripe customer
+snapshot (`stripe:customer`), an owned Polar subscription or an owned Polar
+lifetime checkout. The server resolves the actual provider customer; a raw
+customer ID is not accepted. A retained Stripe subscription uses its trusted
+provider readback, independently of the latest customer snapshot.
+
+Only the destination URL is returned. Its provider is Stripe or Polar according
+to the owned target, independently of `PAYMENT_PROVIDER`. The return path is
+fixed to `/dashboard/billing`; legacy `currentPath` values do not change it.
+JSON and a matching `Origin` are required. Invalid/unowned targets return `400`;
+cross-origin mutations return `403`. Responses are private and uncached.
+
+</Accordion>
+
+<Accordion title="POST /api/webhooks/polar">
+  Polar lifetime and subscription webhook endpoint. Requires `webhook-id`,
+  `webhook-timestamp` and `webhook-signature` headers signed with the endpoint's
+  secret. Raw signature verification precedes processing. `order.paid` validates
+  provider Order and Checkout readback against a locally created checkout before
+  persisting access. `order.refunded` does not create or revoke lifetime access.
+  Invalid signatures return `403`; processing failures return `500` for provider
+  retry. Recurring order and subscription events refresh the full provider
+  subscription. Confirmed fixed-price service intervals or a verified current
+  trial determine access; a cycle notification alone does not extend it. See the
+  full supported event list and lifecycle rules in [Polar
+  Billing](/docs/features/polar).
+</Accordion>
+
+<Accordion title="POST /api/webhooks/stripe">
+Stripe webhook endpoint.
+
+**Headers:**
+
+- `stripe-signature`: Stripe signature header
+
+**Events handled:**
+
+- `product.created`, `product.updated`, `product.deleted`
+- `price.created`, `price.updated`, `price.deleted`
+- `checkout.session.completed`
+- `invoice.paid`
+- `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`
+
+**Response:**
+
+```json
+{
+  "ok": true
+}
+```
+
+Repeated completed events return `{ "duplicate": true, "ok": true }`.
+
+</Accordion>
+</Accordions>
+
+## User Routes
+
+<Accordions>
+<Accordion title="GET /api/user/status">
+Get current user's subscription status.
+
+**Response:**
+
+```json
+{
+  "authenticated": true,
+  "hasActiveSubscription": false,
+  "hasLifetimePurchase": true,
+  "hasPurchase": true,
+  "data": {
+    "email": "user@example.com"
+  }
+}
+```
+
+Anonymous requests return `authenticated: false`, all purchase flags as false,
+and `data: null`. This private response is never cached and varies by the
+session cookie.
+`data.subscriptions` lists stored Stripe subscriptions and Polar subscriptions
+from the current `POLAR_ENVIRONMENT`, including ineligible states. Entries
+include `provider`, `eligible`, tier/cadence, period, funded/trial timing and an
+owned management reference. `data.managementTargets`
+contains owned provider-labelled portal targets within the same Polar environment
+boundary. Other-environment Polar history is retained but does not supply access
+or management targets. `PAYMENT_PROVIDER` selects new checkout independently of
+this inventory. Compatibility field
+`data.subscription` is the first eligible relationship, or `null`.
+
+</Accordion>
+
+<Accordion title="GET /api/user/subscription">
+Get the current user's first eligible subscription details using the same
+provider-aware access decision as `/api/user/status`.
+
+The response includes `hasActiveSubscription` and either the active
+subscription object or `data: null`. This private response is never cached and
+varies by the session cookie.
+
+</Accordion>
+</Accordions>
+
+## Utility Routes
+
+<Accordions>
+<Accordion title="GET /api/health">
+Health check endpoint.
+
+**Response:**
+
+```json
+{
+  "checkoutId": "6f6fdbcc02e9ad2a",
+  "billing": "test",
+  "runtimeContract": "coremvp-tanstack-start-local-e2e-v1",
+  "status": "ok",
+  "template": "coremvp-tanstack-start",
+  "timestamp": "2026-06-25T00:00:00.000Z"
+}
+```
+
+`billing` is `test`, `live` or `unknown`; the CLI runs billing checks only
+against `test`.
+
+`checkoutId` appears only on the local dev server. It is an opaque identifier
+the local CLI uses to reject a server started from a different template
+checkout. Production builds leave it out.
+
+</Accordion>
+
+<Accordion title="GET /api/search">
+Documentation search endpoint (Fumadocs).
+
+**Query parameters:**
+
+- `query`: Search query string
+
+Returns search results from documentation.
+
+</Accordion>
+
+</Accordions>
+
+## Result errors
+
+Auth actions and several customer-facing service failures return an `ok` flag
+and a redirect path that carries the visible status or error:
+
+```json
+{
+  "ok": false,
+  "redirectPath": "/path?error=message&error_description=details"
+}
+```
+
+Validation, search, webhook, and test-only routes keep their route-specific HTTP
+status and response body instead of being forced into this shape.
+
+## Adding New Routes
+
+Add the endpoint to the Hono module that owns its domain. Keep business logic in
+a service and leave the TanStack Start catch-all unchanged.
+
+Use the [validated route example above](#request-validation) as the starting
+point. Define your input schema and implement `processData` in
+`src/services/example/service.ts`; the service receives the validated input.
+
+Mount a new domain module in `src/api/app.ts` with
+`apiApp.route('/example', exampleRoutes)`. Existing domains should add their
+endpoint to the current route module instead.
+
+## Related
+
+- [Authentication](/docs/features/authentication) - Auth flow details
+- [Payments](/docs/features/payments) - Billing flow details
+- [Project Structure](/docs/getting-started/project-structure) - File organization

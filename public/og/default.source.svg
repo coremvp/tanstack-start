@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title description">
+  <title id="title">CoreMVP TanStack Start</title>
+  <desc id="description">CoreMVP's standalone TanStack Start application on a blue technical background.</desc>
+  <defs>
+    <linearGradient id="blue-bloom" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#dbeafe" />
+      <stop offset="0.46" stop-color="#a5b4fc" />
+      <stop offset="1" stop-color="#67e8f9" />
+    </linearGradient>
+    <radialGradient id="bloom" cx="50%" cy="48%" r="66%">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.58" />
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0" />
+    </radialGradient>
+    <pattern id="guide-grid" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M 48 0 L 0 0 0 48" fill="none" stroke="#ffffff" stroke-opacity="0.2" stroke-width="1" stroke-dasharray="2 6" />
+    </pattern>
+  </defs>
+
+  <rect width="1200" height="630" fill="url(#blue-bloom)" />
+  <rect width="1200" height="630" fill="url(#bloom)" />
+  <rect width="1200" height="630" fill="url(#guide-grid)" />
+
+  <rect x="88" y="72" width="1024" height="486" rx="32" fill="#ffffff" fill-opacity="0.3" stroke="#ffffff" stroke-opacity="0.72" stroke-width="2" />
+  <rect x="459" y="116" width="282" height="46" rx="23" fill="#ffffff" fill-opacity="0.72" />
+  <text x="600" y="147" text-anchor="middle" fill="#1e3a8a" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="700" letter-spacing="1.2">STANDALONE STARTER</text>
+
+  <text x="600" y="286" text-anchor="middle" fill="#172554" font-family="Arial, Helvetica, sans-serif" font-size="72" font-weight="760" letter-spacing="-2">CoreMVP</text>
+  <text x="600" y="374" text-anchor="middle" fill="#172554" font-family="Arial, Helvetica, sans-serif" font-size="72" font-weight="760" letter-spacing="-2">TanStack Start</text>
+  <line x1="216" y1="432" x2="984" y2="432" stroke="#ffffff" stroke-opacity="0.78" stroke-width="2" />
+  <text x="600" y="492" text-anchor="middle" fill="#1e3a8a" font-family="Arial, Helvetica, sans-serif" font-size="28" font-weight="600">Build the product. Keep the foundations.</text>
+</svg>
